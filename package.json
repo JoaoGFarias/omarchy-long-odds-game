@@ -15,22 +15,28 @@
   },
   "mutation": {
     "src/city.js": [
-      "test/city.test.js"
+      "test/city.test.js",
+      "test/whole.test.js"
     ],
     "src/motor.js": [
-      "test/motor.test.js"
+      "test/motor.test.js",
+      "test/whole.test.js"
     ],
     "src/crowd.js": [
-      "test/crowd.test.js"
+      "test/crowd.test.js",
+      "test/whole.test.js"
     ],
     "src/traffic.js": [
-      "test/traffic.test.js"
+      "test/traffic.test.js",
+      "test/whole.test.js"
     ],
     "src/world.js": [
-      "test/world.test.js"
+      "test/world.test.js",
+      "test/whole.test.js"
     ],
     "src/story.js": [
-      "test/story.test.js"
+      "test/story.test.js",
+      "test/whole.test.js"
     ],
     "src/shared/kit.js": [
       "test/kit.test.js"

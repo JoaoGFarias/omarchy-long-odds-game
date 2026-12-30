@@ -86,3 +86,4 @@ test('someone right at the middle of a car is still pushed out of it', () => {
   const w = empty(), car = put(w, 'saloon', 0); run(w, {}, 0.5); assert.ok(Number.isFinite(w.me.x) && Math.hypot(w.me.x - car.x, w.me.z - car.z) < 5); const v = empty(), c = put(v, 'saloon', 10), p = person(v, 10); p.state = 'duty'; run(v, {}, 0.5); assert.ok(Number.isFinite(p.x + p.z) && p.state !== 'dead'); assert.ok(c);
 });
 test('when your car is blown to pieces you are out of it', () => { const w = empty(), car = put(w, 'saloon', 0); w.me.car = car; car.wreck = true; run(w, {}, 1 / 60); assert.equal(w.me.car, null); });
+test('a friend turns to the nearest of those who are after you', () => { for (const [a, b] of [[8, -20], [-20, 8]]) { const w = empty(), pal = armed(w, 0, 2, { friend: true, hp: 60, cool: 99 }); for (const dx of [a, b]) armed(w, dx, 2, { foe: true, cool: 99 }); run(w, {}, 1 / 60); close(pal.angle, 0); } });
