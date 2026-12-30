@@ -1,10 +1,9 @@
 async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); for (let i = 0; i < 100 && !window.T; i++) await wait(100);
   const out = {}, errs = [], $ = id => document.getElementById(id), key = (k, c = k) => { for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { key: k, code: c, bubbles: true })); };
-  const until = async f => { for (let i = 0; i < 100 && !f(); i++) await wait(30); return !!f(); }; addEventListener('error', e => errs.push(e.message));
-  key(' ', 'Space'); out.started = await until(() => T.state === 'playing');
-  while (T.g.score < 3) T.g.at.x !== T.g.gem.x ? T.go(Math.sign(T.g.gem.x - T.g.at.x), 0) : T.go(0, Math.sign(T.g.gem.y - T.g.at.y));
-  out.scored = await until(() => $('score').textContent === '3');
-  key('Escape', 'Escape'); out.paused = await until(() => T.state === 'paused'); key('Escape', 'Escape'); out.resumed = await until(() => T.state === 'playing');
-  T.tick(120 * 31); out.ended = T.state === 'won'; out.told = /3/.test($('over-detail').textContent);
-  key(' ', 'Space'); out.again = await until(() => T.state === 'playing' && T.g.score === 0);
-  return JSON.stringify({ ok: !errs.length && Object.values(out).every(Boolean), out, errs }); }
+  const until = async f => { for (let i = 0; i < 150 && !f(); i++) await wait(30); return !!f(); }, shut = async () => { await until(() => T.card); await wait(550); key(' ', 'Space'); return until(() => !T.card); }; addEventListener('error', e => errs.push(e.message));
+  key(' ', 'Space'); out.started = await until(() => T.state === 'playing'); out.rings = /phone/i.test($('todo').textContent); out.tip = await until(() => /E/.test($('tip').textContent));
+  key('e', 'KeyE'); out.card = await until(() => T.card && !$('card').hidden && $('card-text').textContent.length > 40); const t = T.w.time; await wait(300); out.waits = T.w.time === t; out.spoken = await until(() => $('alert').textContent.includes('saloon'));
+  out.shut = await shut(); const car = T.tale.job.car; T.w.me.x = car.x; T.w.me.z = car.z + 2.2; await wait(100); key('e', 'KeyE'); out.drives = await until(() => T.w.me.car === car && T.tale.job.step === 1); out.clock = await until(() => /^1:3\d$/.test($('todo-time').textContent));
+  Object.assign(car, { x: T.spots.quay.x, z: T.spots.quay.z, vx: 0, vz: 0 }); out.done = await until(() => T.tale.done.length === 1 && T.card); out.paid = T.w.money === 200 && T.w.odds === 2 && $('score').textContent === '200'; await shut();
+  T.w.heat = 100; out.stars = await until(() => document.querySelectorAll('#stars .on').length === 3); T.w.heat = 0; key('e', 'KeyE'); out.out = await until(() => !T.w.me.car); T.w.me.gun = 'pistol'; T.w.me.ammo.pistol = 5; window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true })); out.shoots = await until(() => T.w.me.ammo.pistol < 5); window.dispatchEvent(new KeyboardEvent('keyup', { key: ' ', code: 'Space', bubbles: true }));
+  key('Escape', 'Escape'); out.paused = await until(() => T.state === 'paused' && /Vigil/.test($('standing').textContent)); return JSON.stringify({ ok: !errs.length && Object.values(out).every(Boolean), out, errs }); }

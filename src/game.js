@@ -2,7 +2,7 @@
 const DARK = PALETTE.mode === 'dark', clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, k) => new THREE.Color(a).lerp(new THREE.Color(b), k), BG = PALETTE.background, FG = PALETTE.foreground;
 const C_ = { tar: mix(BG, FG, DARK ? 0.1 : 0.42), slab: mix(BG, FG, DARK ? 0.3 : 0.2), line: mix(BG, FG, DARK ? 0.75 : 0.02), grass: mix(PALETTE.green, BG, DARK ? 0.62 : 0.42), sea: mix(PALETTE.blue, BG, DARK ? 0.62 : 0.35), yard: mix(PALETTE.orange, BG, DARK ? 0.72 : 0.5) }, css = c => `#${c.getHexString()}`;
 const PAINTS = ['red', 'blue', 'green', 'yellow', 'cyan', 'magenta', 'orange'].map(k => mix(PALETTE[k], DARK ? '#ffffff' : '#000000', 0.06)), CLOTHES = [mix(FG, PALETTE.blue, 0.5), mix(BG, FG, 0.35), mix(PALETTE.orange, FG, 0.2), mix(PALETTE.magenta, FG, 0.45)], SKINS = ['#f0c8a4', '#d29b72', '#9a6545', '#5f3d2a'];
-let w = null, town = null, carViews = new Map(), folk, blots, crateViews, shotViews, sparks = [], rings = [], eye = { x: 0, z: 0, high: 40 }, mapBase, told = 0, hood, meMark;
+let w = null, town = null, carViews = new Map(), folk, blots, crateViews, shotViews, sparks = [], rings = [], eye = { x: 0, z: 0, high: 78 }, mapBase, told = 0, hood, meMark;
 const M4 = new THREE.Matrix4(), Q4 = new THREE.Quaternion(), V3 = new THREE.Vector3(), S3 = new THREE.Vector3(1, 1, 1), UP = new THREE.Vector3(0, 1, 0), TINT = new THREE.Color(), hide = new THREE.Matrix4().makeScale(0, 0, 0);
 const place = (x, y, z, turn = 0, sx = 1, sy = sx, sz = sx) => M4.compose(V3.set(x, y, z), Q4.setFromAxisAngle(UP, -turn), S3.set(sx, sy, sz)), std = (color, more = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, ...more });
 
@@ -26,6 +26,7 @@ function buildTown(city) {
   if (town) { scene.remove(town); town.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.emissiveMap?.dispose(); }); }
   town = new THREE.Group(); scene.add(town); const pic = groundPicture(city), tex = new THREE.CanvasTexture(pic); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; mapBase = pic;
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(W * TILE, H * TILE).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 })); ground.position.set(W * TILE / 2, 0, H * TILE / 2); ground.receiveShadow = true; town.add(ground);
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(W * TILE + 400, H * TILE + 400).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: C_.sea, roughness: 0.95 })); sea.position.set(W * TILE / 2, -0.3, H * TILE / 2); town.add(sea);
   // Walls with lit windows, all houses in one shape; roofs with a rim, a hut and some pipes.
   const cv = document.createElement('canvas'), lit = document.createElement('canvas'); for (const q of [cv, lit]) { q.width = q.height = 64; } const a = cv.getContext('2d'), b = lit.getContext('2d'); a.fillStyle = '#ffffff'; a.fillRect(0, 0, 64, 64); b.fillStyle = '#000'; b.fillRect(0, 0, 64, 64); for (let k = 0; k < 4; k++) { const x = 6 + k % 2 * 32, y = 8 + (k >> 1) * 32; a.fillStyle = '#48505f'; a.fillRect(x, y, 20, 17); if (k !== 1) { b.fillStyle = k ? '#8a6a30' : '#ffd27a'; b.fillRect(x, y, 20, 17); } }
   const wrap = q => { const t = new THREE.CanvasTexture(q); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t; }, pos = [], nor = [], uv = [], col = [], roofs = [], tops = [mix(FG, PALETTE.red, 0.45), mix(FG, PALETTE.blue, 0.45), mix(FG, PALETTE.yellow, 0.35), mix(FG, BG, 0.35)].map(c => c.lerp(new THREE.Color(BG), DARK ? 0.45 : 0.15));
@@ -113,7 +114,7 @@ function update(dt) {
 function draw(dt) {
   if (!w) return; const { me } = w, at = spotOf(w), fast = me.car ? speedOf(me.car) : 0; document.body.classList.toggle('playing', state === 'playing');
   const goals = drawTale(dt), ease = (a, b, k) => THREE.MathUtils.damp(a, b, k, dt), lead = me.car ? 0.75 : 0;
-  eye.x = ease(eye.x, at.x + (me.car?.vx ?? 0) * lead, 3.5); eye.z = ease(eye.z, at.z + (me.car?.vz ?? 0) * lead * 0.8, 3.5); eye.high = ease(eye.high, 34 + fast * 0.75, 1.6);
+  eye.x = ease(eye.x, at.x + (me.car?.vx ?? 0) * lead, 3.5); eye.z = ease(eye.z, at.z + (me.car?.vz ?? 0) * lead * 0.8, 3.5); eye.high = ease(eye.high, state === 'title' ? 78 : 34 + fast * 0.75, 1.6);
   camera.position.set(eye.x, eye.high, eye.z + eye.high * 0.2); camera.up.set(0, 1, 0); camera.lookAt(eye.x, 0, eye.z); sun.position.set(eye.x - 26, 70, eye.z + 20); sun.target.position.set(eye.x, 0, eye.z);
   // Cars
   const here = new Set(w.cars); for (const [c, v] of carViews) if (!here.has(c)) { scene.remove(v); carViews.delete(c); }

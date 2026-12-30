@@ -40,3 +40,4 @@ test('the nearest crossing, and what lies outside the map', () => {
   const city = cities[0]; for (const n of [0, 7, 20]) { const p = C.crossing(city, n); assert.equal(C.nearestCrossing(city, p.x + 3, p.z - 3), n); }
   assert.deepEqual([C.tileAt(city, -1, 9), C.tileAt(city, 9, -1), C.tileAt(city, C.W * 4, 9), C.tileAt(city, 9, C.H * 4)], [0, 0, 0, 0]);
 });
+test('luck begins somewhere even from nothing', () => { const roll = C.dice(0); assert.equal(new Set(Array.from({ length: 20 }, () => roll(1000))).size > 15, true); });

@@ -1,7 +1,7 @@
 // The Long Odds: phones, jobs, factions and the odds. No drawing in here. A job is a list of steps, and each step is data;
 // the words for it are in words.js, under j_<job> (its name), b_<job> (who says what) and s_<job><step> (what to do now).
 // build.mjs puts this file into index.html without the word `export`.
-import { BUILDING, PAVEMENT, TILE, crossing, tileAt } from './city.js';
+import { PARK, PAVEMENT, ROAD, TILE, crossing, tileAt } from './city.js';
 import { newCar, speedOf } from './motor.js';
 import { newPerson, scare } from './crowd.js';
 import { spotOf, wanted } from './world.js';
@@ -28,11 +28,9 @@ export const JOBS = [
 const PLACES = { phone1: [0.08, 0.1], quay: [0.95, 0.86], docks: [0.1, 0.85], market: [0.3, 0.45], tower: [0.72, 0.2], arcade: [0.32, 0.12], yard: [0.9, 0.55], station: [0.62, 0.62], hall: [0.22, 0.68], park: [0.8, 0.8], exchange: [0.95, 0.12] };
 // Every place is a street corner: the pavement beside a crossing.
 export function places(city) {
-  const across = city.xs.length, all = {}, used = new Set();
+  const across = city.xs.length, all = {};
   for (const [name, [u, v]] of Object.entries(PLACES)) {
-    let n = Math.round(u * (across - 1)) + Math.round(v * (city.ys.length - 1)) * across;
-    while (used.has(n)) n++;
-    used.add(n);
+    const n = Math.round(u * (across - 1)) + Math.round(v * (city.ys.length - 1)) * across;
     const p = crossing(city, n), spots = [[1.5, 1.5], [-1.5, 1.5], [1.5, -1.5], [-1.5, -1.5]].map(([a, b]) => ({ x: p.x + a * TILE, z: p.z + b * TILE, n }));
     all[name] = spots.find(s => tileAt(city, s.x, s.z) === PAVEMENT);
   }
@@ -67,21 +65,21 @@ function nextStep(w, s, map) {
   if (step.heat) { w.heat = Math.max(w.heat, step.heat); if (step.vest) w.me.hp = w.me.armour = 100; }
   if (step.do === 'take') { const at = beside(w.city, map[step.at]); job.car = Object.assign(newCar(step.kind, at.x, at.z, 0), { kept: true }); w.cars = w.cars.filter(c => c === w.me.car || !near(c, at, 7)); w.cars.push(job.car); }
   if ((step.do === 'fight' || step.do === 'hold') && !w.me.gun) { w.me.gun = 'pistol'; w.me.ammo.pistol = 60; tell_(w, 'crate', { kind: 'pistol' }); }      // someone left it by the phone
-  if (step.do === 'fight') { job.cast = band(w, map[step.at], step.n, 9); if (step.friends) job.pals = pals(w, Math.max(1, Math.floor(s.respect[job.by] / 20))); }
+  if (step.do === 'fight') { job.cast = band(w, map[step.at], step.n, 9); if (step.friends) job.pals = pals(w, Math.max(1, Math.floor(s.respect[job.by] / 20)) + Math.min(4, s.tries)); }
   if (step.do === 'trail') { const at = map[step.from]; const p = Object.assign(newPerson(at.x, at.z, 1), { kept: true, to: map[step.to], state: 'errand' }); w.people.push(p); job.cast = [p]; }
   tell_(w, 'step', { id: job.id, n: job.step });
 }
 // The pavement a few metres along from a corner, where a car can wait.
-function beside(city, at) { const x = at.x + 6 * Math.sign(at.x - crossing(city, at.n).x); return tileAt(city, x, at.z) === PAVEMENT ? { x, z: at.z } : at; }
+const beside = (city, at) => ({ x: at.x + 6 * Math.sign(at.x - crossing(city, at.n).x), z: at.z });
 // Armed people who wait near a spot.
 export function band(w, at, n, wide) {
   return Array.from({ length: n }, (_, k) => {
     const a = k * 2.4, d = 2 + (k / n) * wide; let x = at.x + Math.cos(a) * d, z = at.z + Math.sin(a) * d;
-    if (tileAt(w.city, x, z) === BUILDING) { x = at.x; z = at.z; }
+    if (![ROAD, PAVEMENT, PARK].includes(tileAt(w.city, x, z))) { x = at.x; z = at.z; }
     const p = Object.assign(newPerson(x, z, 2), { foe: true, kept: true, hp: 24, state: 'duty', cool: 1 + k * 0.2 }); w.people.push(p); return p;
   });
 }
-// The faction that thinks most of you sends people along: the better it thinks of you, the more.
+// The faction that thinks most of you sends people along: the better it thinks of you, the more, and one more after each try that went wrong.
 function pals(w, n) { return band(w, spotOf(w), n, 4).map(p => Object.assign(p, { foe: false, friend: true, look: 0, hp: 60 })); }
 function finish(w, s, all) {
   const { job } = s;
@@ -119,7 +117,7 @@ export function follow(w, s, map, dt) {
   const { me } = w, at = spotOf(w);
   if (!s.job) return;
   const { job } = s, step = stepOf(s), happened = w.events.slice();
-  if (happened.some(e => e.what === 'down')) return fail(w, s, 'down');
+  if (happened.some(e => e.what === 'down')) { fail(w, s, 'down'); return; }
   if (job.car?.wreck && (step.do === 'take' || step.car)) return fail(w, s, 'wreck');
   if (step.clean && w.tally.people > job.from) return fail(w, s, 'dead');
   if (step.do === 'hold') job.there ||= near(at, map[step.at], 14);                  // its clock starts when you get there
@@ -143,7 +141,7 @@ export function follow(w, s, map, dt) {
     const [p] = job.cast, d = Math.hypot(p.x - at.x, p.z - at.z);
     if (p.state === 'dead') return fail(w, s, 'lost');
     job.near = d < 7 || job.near < 0 ? job.near + dt : 0;                  // a few seconds to step back first
-    if (job.near > 1.2) { scare(p, at.x, at.z, 9); return fail(w, s, 'seen'); }
+    if (job.near > 1.2) { fail(w, s, 'seen'); scare(p, at.x, at.z, 9); return; }
     if (d > 55) return fail(w, s, 'lost');
     ok = near(p, p.to, 9);
   }
