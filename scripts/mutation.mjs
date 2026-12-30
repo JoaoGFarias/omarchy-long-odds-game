@@ -22,10 +22,12 @@ function change(source, { start, end }, text) {
   return [source.slice(0, at(start)) + text + source.slice(at(end)), source.slice(at(start), at(end))];
 }
 // Runs the tests in a folder: failed, unnoticed (they pass), or endless.
+const running = new Set();
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => { for (const child of running) try { process.kill(-child.pid, 'SIGKILL'); } catch {} process.exit(130); });   // a change may never end by itself
 const run = (cwd, tests, limit) => new Promise(done => {
-  const child = spawn(process.execPath, ['--test', '--test-isolation=none', ...tests], { cwd, stdio: 'ignore', detached: true });
+  const child = spawn(process.execPath, ['--test', '--test-isolation=none', ...tests], { cwd, stdio: 'ignore', detached: true }); running.add(child);
   const stop = () => { try { process.kill(-child.pid, 'SIGKILL'); } catch {} }, timer = setTimeout(() => { stop(); done('endless'); }, limit);
-  child.on('exit', code => { clearTimeout(timer); done(code === 0 ? 'unnoticed' : 'failed'); });
+  child.on('exit', code => { clearTimeout(timer); running.delete(child); done(code === 0 ? 'unnoticed' : 'failed'); });
 });
 function copy() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mutation-'));
