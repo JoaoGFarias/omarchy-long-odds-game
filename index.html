@@ -657,10 +657,10 @@ const WAYS = [[1, 0], [0, 1], [-1, 0], [0, -1]];              // east, south, we
 const dice = seed => { let s = seed >>> 0 || 1; return n => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) % n; }; };
 
 // Where the streets run: the first tile of each, from one edge to the other, with room for a block between.
-function lines(roll, size, fixed = []) {
+function lines(roll, size, fixed) {
   const list = [2];
   while (list.at(-1) < size - 4) {
-    const at = list.at(-1), pin = fixed.find(f => f > at), left = (pin ?? size - 4) - at;
+    const at = list.at(-1), pin = fixed?.find(f => f > at), left = (pin ?? size - 4) - at;
     list.push(at + (left <= 14 ? left : left < 22 ? left >> 1 : 9 + roll(6)));
   }
   return list;
@@ -673,14 +673,14 @@ function buildCity(seed) {
   const bridges = ys.map((_, j) => j === 0 || j === ys.length - 1 || roll(2) === 0);
   const fill = (x, y, w, h, kind) => { for (let r = y; r < y + h; r++) for (let c = x; c < x + w; c++) tiles[r * W + c] = kind; };
   fill(0, 0, W, 1, WATER); fill(0, H - 1, W, 1, WATER); fill(0, 0, 1, H, WATER); fill(W - 1, 0, 1, H, WATER);
-  fill(RIVER + 2, 1, BANK - RIVER - 2, H - 2, WATER);
+  fill(RIVER + 2, 0, BANK - RIVER - 2, H, WATER);
   for (const x of xs) fill(x, 2, 2, ys.at(-1), ROAD);
   ys.forEach((y, j) => { fill(2, y, RIVER, 2, ROAD); fill(BANK, y, xs.at(-1) + 2 - BANK, 2, ROAD); if (bridges[j]) fill(RIVER, y, BANK - RIVER, 2, ROAD); });
   const blocks = [], buildings = [];
   for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < ys.length - 1; j++) {
     if (i === wet) continue;
     const x = xs[i] + 3, y = ys[j] + 3, w = xs[i + 1] - x - 1, h = ys[j + 1] - y - 1, luck = roll(10), kind = luck === 0 ? PARK : luck === 1 ? YARD : BUILDING;
-    blocks.push({ x, y, w, h, kind, side: i < wet ? 0 : 1 });
+    blocks.push({ x, y, w, h, kind });
     if (kind !== BUILDING) { fill(x, y, w, h, kind); continue; }
     // Houses side by side, with an alley one tile wide between some of them.
     const cut = (x, y, w, h) => {
@@ -711,10 +711,10 @@ function route(city, from, to) {
   while (open.length) {
     open.sort((a, b) => far.get(b) - far.get(a));
     const n = open.pop();
-    if (n === to) break;
     const p = crossing(city, n);
     for (let way = 0; way < 4; way++) {
       const m = onward(city, n, way);
+      // Stryker disable next-line ConditionalExpression: crossing -1 is nowhere, so its distance is no number and never shorter
       if (m < 0) continue;
       const q = crossing(city, m), d = far.get(n) + Math.abs(q.x - p.x) + Math.abs(q.z - p.z);
       if (d < (far.get(m) ?? Infinity)) { far.set(m, d); back.set(m, n); if (!open.includes(m)) open.push(m); }
@@ -754,8 +754,10 @@ const FUSE = 4;                       // seconds from catching fire to blowing u
 function drive(car, { gas = 0, steer = 0, hand = false }, dt) {
   const k = CARS[car.kind], cos = Math.cos(car.angle), sin = Math.sin(car.angle);
   let along = car.vx * cos + car.vz * sin, side = car.vz * cos - car.vx * sin;
-  const braking = gas && along && Math.sign(gas) !== Math.sign(along) && Math.abs(along) > 0.5;
-  if (!car.wreck) along += gas * (braking ? 26 : k.push * Math.max(0, 1 - Math.abs(along) / (gas > 0 ? k.top : k.top * 0.35))) * dt;
+  const braking = Math.sign(gas) !== Math.sign(along) && Math.abs(along) > 0.5;
+  // Stryker disable next-line EqualityOperator: with no gas there is no push, whichever the limit
+  const limit = gas > 0 ? k.top : k.top * 0.35;
+  if (!car.wreck) along += gas * (braking ? 26 : k.push * Math.max(0, 1 - Math.abs(along) / limit)) * dt;
   along *= Math.exp(-(car.wreck ? 3 : hand ? 1.6 : gas ? 0.02 : 0.5) * dt);
   side *= Math.exp(-(hand ? k.grip * 0.22 : k.grip) * dt);
   // It turns as it rolls: hardly at a crawl, most at town speed, and less when fast.
@@ -807,6 +809,7 @@ function hitWalls(city, car) {
     const { nx, nz, deep } = out, x = c.x - nx * c.r, z = c.z - nz * c.r;
     car.x += nx * deep; car.z += nz * deep;
     const [vx, vz] = paceAt(car, x, z), into = -(vx * nx + vz * nz);
+    // Stryker disable next-line EqualityOperator: with no closing speed the push is nothing either way
     if (into <= 0) continue;
     const push = into * 1.25 / easeAt(car, x, z, nx, nz);
     shove(car, x, z, nx * push, nz * push);
@@ -816,7 +819,11 @@ function hitWalls(city, car) {
 }
 // Two cars: parts them if they touch, and swaps their pushes. Returns how hard they met, or 0.
 function collide(a, b) {
-  const far = (CARS[a.kind].long + CARS[b.kind].long) / 2;
+  // Only a quick way out for cars too far apart to touch: looking further gives the same answer.
+  const sum = (CARS[a.kind].long + CARS[b.kind].long);
+  // Stryker disable next-line ArithmeticOperator: a longer reach only looks at more pairs that can't touch
+  const far = sum / 2;
+  // Stryker disable next-line ConditionalExpression,EqualityOperator,LogicalOperator: a weaker test only looks at more pairs that can't touch
   if (Math.abs(a.x - b.x) > far || Math.abs(a.z - b.z) > far) return 0;
   let worst = null;
   for (const p of circles(a)) for (const q of circles(b)) {
@@ -827,6 +834,7 @@ function collide(a, b) {
   const { nx, nz, deep, x, z } = worst, ma = CARS[a.kind].heavy, mb = CARS[b.kind].heavy, share = mb / (ma + mb);
   a.x -= nx * deep * share; a.z -= nz * deep * share; b.x += nx * deep * (1 - share); b.z += nz * deep * (1 - share);
   const [ax, az] = paceAt(a, x, z), [bx, bz] = paceAt(b, x, z), into = (ax - bx) * nx + (az - bz) * nz;
+  // Stryker disable next-line EqualityOperator: with no closing speed the push is nothing, and 0 is returned either way
   if (into <= 0) return 0;
   const push = into * 1.3 / (easeAt(a, x, z, nx, nz) + easeAt(b, x, z, nx, nz));
   shove(a, x, z, -nx * push, -nz * push); shove(b, x, z, nx * push, nz * push);
@@ -834,7 +842,7 @@ function collide(a, b) {
 }
 
 // Harm from a crash that hard: scratches cost nothing, and it grows with speed.
-const harm = hard => hard < 4 ? 0 : (hard - 4) * 2.2;
+const harm = hard => Math.max(0, hard - 4) * 2.2;
 // Takes health off a car. With none left it catches fire; true when that has just happened.
 function hurt(car, much) {
   if (car.wreck || car.burning || much <= 0) return false;
@@ -856,8 +864,8 @@ function burn(car, dt) {
 // build.mjs puts this file into index.html without the word `export`.
 
 const GIRTH = 0.45, STROLL = 1.5, RUN = 5.2;
-// The kinds of people. slow: how fast they are beside the others.
-const LOOKS = [{ name: 'plain', slow: 1 }, { name: 'suit', slow: 1.05 }, { name: 'docker', slow: 0.95 }, { name: 'pensioner', slow: 0.6 }];
+// The kinds of people, in this order: anyone, a suit, a docker, a pensioner. slow: how fast they are beside the others.
+const LOOKS = [{ slow: 1 }, { slow: 1.05 }, { slow: 0.95 }, { slow: 0.6 }];
 const newPerson = (x, z, look, angle = 0) => ({ x, z, angle, look, hp: 20, state: 'walk', clock: 0, goal: null });
 const walkable = t => t === PAVEMENT || t === PARK, middle = (col, row) => ({ x: (col + 0.5) * TILE, z: (row + 0.5) * TILE });
 
@@ -953,18 +961,20 @@ const turned = a => Math.atan2(Math.sin(a), Math.cos(a));
 // Steers a car towards a spot: { steer, off }, where off is how far it points away from it.
 function towards(car, x, z) { const off = turned(Math.atan2(z - car.z, x - car.x) - car.angle); return { steer: Math.max(-1, Math.min(1, off * 2.5)), off }; }
 
+const span = (a, b) => Math.abs(b.x - a.x) + Math.abs(b.z - a.z);
 // What a driver does now: { gas, steer }. things: other cars and people, as { x, z, r }, that it must not hit.
 function driver(city, d, things, time, roll, dt) {
   const { car } = d;
   let to = onward(city, d.from, d.way), a = crossing(city, d.from), b = crossing(city, to), [dx, dz] = WAYS[d.way];
-  let long = Math.abs(b.x - a.x) + Math.abs(b.z - a.z), along = (car.x - a.x) * dx + (car.z - a.z) * dz;
+  let long = span(a, b), along = (car.x - a.x) * dx + (car.z - a.z) * dz;
   // Past the middle of the crossing for its turn: it is on the next street. Turns start a little before that, right ones soonest.
   const bend = (d.next - d.way + 4) % 4, start = [0, 6, 0, 3][bend];
   if (along > long - start) {
     d.from = to; d.way = d.next; to = onward(city, d.from, d.way); d.next = chooseWay(city, to, d.way, roll);
-    [dx, dz] = WAYS[d.way]; a = b; b = crossing(city, to); long = Math.abs(b.x - a.x) + Math.abs(b.z - a.z); along = (car.x - a.x) * dx + (car.z - a.z) * dz;
+    [dx, dz] = WAYS[d.way]; a = b; b = crossing(city, to); long = span(a, b); along = (car.x - a.x) * dx + (car.z - a.z) * dz;
   }
   const v = ahead(car), aim = lane(city, d.from, d.way, Math.max(along, 0) + 5 + Math.max(0, v) * 0.35), { steer, off } = towards(car, aim.x, aim.z);
+  // Stryker disable next-line EqualityOperator: a measured angle is never exactly the limit
   let pace = d.cruise * (Math.abs(off) > 0.35 ? 0.45 : 1);
   const left = long - along, nose = CARS[car.kind].long / 2;
   if (d.next !== d.way && left < 16) pace = Math.min(pace, 5.5);
@@ -973,9 +983,10 @@ function driver(city, d, things, time, roll, dt) {
   const cos = Math.cos(car.angle), sin = Math.sin(car.angle), look = nose + 2.5 + Math.max(0, v) * 0.9;
   let room = Infinity;
   for (const t of things) { const ox = t.x - car.x, oz = t.z - car.z; if (Math.abs(ox) > 24 || Math.abs(oz) > 24) continue; const f = ox * cos + oz * sin, s = oz * cos - ox * sin; if (f > 0 && f - t.r < look && Math.abs(s) < CARS[car.kind].wide / 2 + t.r * 0.8) room = Math.min(room, f - t.r - nose); }
-  d.wait = room < 3 && Math.abs(v) < 0.5 ? d.wait + dt : Math.max(0, d.wait - dt * 0.5);
-  if (room < Infinity && d.wait < 7) pace = Math.min(pace, Math.max(0, (room - 1.5) * 1.1));
-  else if (d.wait >= 7) pace = Math.min(pace, 2.5);                   // waited long enough: it noses its way out
+  // Anything it counts while this slow is less than 3 metres off its nose.
+  d.wait = room < Infinity && Math.abs(v) < 0.5 ? d.wait + dt : Math.max(0, d.wait - dt * 0.5);
+  // It stops short of what is in the way; having waited long enough, it noses its way out.
+  pace = Math.min(pace, d.wait < 7 ? Math.max(0, (room - 1.5) * 1.1) : 2.5);
   return { gas: v > pace + 1.5 ? -1 : v > pace ? (pace < 0.3 && v > 0.2 ? -0.6 : 0) : Math.min(1, (pace - v) * 0.5), steer };
 }
 const bodies = car => circles(car);

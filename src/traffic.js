@@ -24,18 +24,20 @@ const turned = a => Math.atan2(Math.sin(a), Math.cos(a));
 // Steers a car towards a spot: { steer, off }, where off is how far it points away from it.
 export function towards(car, x, z) { const off = turned(Math.atan2(z - car.z, x - car.x) - car.angle); return { steer: Math.max(-1, Math.min(1, off * 2.5)), off }; }
 
+const span = (a, b) => Math.abs(b.x - a.x) + Math.abs(b.z - a.z);
 // What a driver does now: { gas, steer }. things: other cars and people, as { x, z, r }, that it must not hit.
 export function driver(city, d, things, time, roll, dt) {
   const { car } = d;
   let to = onward(city, d.from, d.way), a = crossing(city, d.from), b = crossing(city, to), [dx, dz] = WAYS[d.way];
-  let long = Math.abs(b.x - a.x) + Math.abs(b.z - a.z), along = (car.x - a.x) * dx + (car.z - a.z) * dz;
+  let long = span(a, b), along = (car.x - a.x) * dx + (car.z - a.z) * dz;
   // Past the middle of the crossing for its turn: it is on the next street. Turns start a little before that, right ones soonest.
   const bend = (d.next - d.way + 4) % 4, start = [0, 6, 0, 3][bend];
   if (along > long - start) {
     d.from = to; d.way = d.next; to = onward(city, d.from, d.way); d.next = chooseWay(city, to, d.way, roll);
-    [dx, dz] = WAYS[d.way]; a = b; b = crossing(city, to); long = Math.abs(b.x - a.x) + Math.abs(b.z - a.z); along = (car.x - a.x) * dx + (car.z - a.z) * dz;
+    [dx, dz] = WAYS[d.way]; a = b; b = crossing(city, to); long = span(a, b); along = (car.x - a.x) * dx + (car.z - a.z) * dz;
   }
   const v = ahead(car), aim = lane(city, d.from, d.way, Math.max(along, 0) + 5 + Math.max(0, v) * 0.35), { steer, off } = towards(car, aim.x, aim.z);
+  // Stryker disable next-line EqualityOperator: a measured angle is never exactly the limit
   let pace = d.cruise * (Math.abs(off) > 0.35 ? 0.45 : 1);
   const left = long - along, nose = CARS[car.kind].long / 2;
   if (d.next !== d.way && left < 16) pace = Math.min(pace, 5.5);
@@ -44,9 +46,10 @@ export function driver(city, d, things, time, roll, dt) {
   const cos = Math.cos(car.angle), sin = Math.sin(car.angle), look = nose + 2.5 + Math.max(0, v) * 0.9;
   let room = Infinity;
   for (const t of things) { const ox = t.x - car.x, oz = t.z - car.z; if (Math.abs(ox) > 24 || Math.abs(oz) > 24) continue; const f = ox * cos + oz * sin, s = oz * cos - ox * sin; if (f > 0 && f - t.r < look && Math.abs(s) < CARS[car.kind].wide / 2 + t.r * 0.8) room = Math.min(room, f - t.r - nose); }
-  d.wait = room < 3 && Math.abs(v) < 0.5 ? d.wait + dt : Math.max(0, d.wait - dt * 0.5);
-  if (room < Infinity && d.wait < 7) pace = Math.min(pace, Math.max(0, (room - 1.5) * 1.1));
-  else if (d.wait >= 7) pace = Math.min(pace, 2.5);                   // waited long enough: it noses its way out
+  // Anything it counts while this slow is less than 3 metres off its nose.
+  d.wait = room < Infinity && Math.abs(v) < 0.5 ? d.wait + dt : Math.max(0, d.wait - dt * 0.5);
+  // It stops short of what is in the way; having waited long enough, it noses its way out.
+  pace = Math.min(pace, d.wait < 7 ? Math.max(0, (room - 1.5) * 1.1) : 2.5);
   return { gas: v > pace + 1.5 ? -1 : v > pace ? (pace < 0.3 && v > 0.2 ? -0.6 : 0) : Math.min(1, (pace - v) * 0.5), steer };
 }
 export const bodies = car => circles(car);

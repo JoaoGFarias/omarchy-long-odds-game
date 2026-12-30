@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as P from '../src/crowd.js';
 import * as C from '../src/city.js';
+import * as M from '../src/motor.js';
 import { newCar } from '../src/motor.js';
 
 const city = C.buildCity(1), walk = t => t === C.PAVEMENT || t === C.PARK, on = p => C.tileAt(city, p.x, p.z);
@@ -36,4 +37,25 @@ test('the dead stay dead and still', () => {
 });
 test('new people turn up on a pavement, not too near, or not at all', () => {
   const roll = C.dice(9); for (let k = 0; k < 200; k++) { const s = P.doorstep(city, 150, 150, 30, 60, roll); if (s) { assert.ok(walk(on(s))); const d = Math.hypot(s.x - 150, s.z - 150); assert.ok(d >= 30 && d < 64); } } assert.equal(P.doorstep(plain(), 50, 50, 5, 20, roll), null);
+});
+
+test('someone new is on their feet, and pushed out of a wall no more than twice a step', () => {
+  assert.equal(P.newPerson(1, 2, 0).state, 'walk');
+  const p = { x: 8.5, z: 9 }; assert.equal(P.tread(plain([5, 5]), p, 0, 0), true); assert.deepEqual([p.x, p.z], [8.45, 9]);
+});
+test('fright ends the moment its time is up, and a stroll goes on to the last third of a metre', () => {
+  const room = plain([0, 5], [1, 5], [2, 5]), p = P.newPerson(6, 22, 0); P.scare(p, 0, 22, 0.5); P.stroll(room, p, () => 1, 0.5); assert.equal(p.state, 'walk');
+  const q = Object.assign(P.newPerson(0.6, 22, 0), { goal: { x: 0.3, z: 22 } }); P.stroll(room, q, () => 1, 0.05); assert.ok(q.x < 0.6 && q.goal);
+});
+test('a car that only just reaches someone does not touch them', () => {
+  const x = 2.699996539796822, z = 0.9517647013592092, { long, wide } = M.CARS.saloon; assert.equal(Math.hypot(x - long / 2, z - wide / 2), P.GIRTH);
+  assert.equal(P.struck(newCar('saloon', 0, 0, 0), P.newPerson(x, z, 0)), -1);
+});
+test('just how fast, near and far off the line a car must be for someone to jump', () => {
+  const jumps = (vx, x, z) => P.dodge(Object.assign(newCar('saloon', 0, 0, 0), { vx }), P.newPerson(x, z, 0));
+  assert.deepEqual([jumps(5, 3, 0), jumps(4.9, 3, 0), jumps(10, 0, 1), jumps(10, 10 * 1.1, 1), jumps(10, 11.1, 1), jumps(15, 10, 3), jumps(15, 10, 3.1)], [true, false, true, true, false, true, false]);
+  const p = P.newPerson(10, 0, 0); P.dodge(Object.assign(newCar('saloon', 0, 0, 0), { vx: 15 }), p); assert.equal(p.angle, Math.PI / 2, 'dead ahead: to the right');
+});
+test('someone new may stand exactly as near as asked', () => {
+  assert.deepEqual(P.doorstep(plain([5, 5]), 12, 22, 10, 20, () => 0), { x: 22, z: 22 });
 });

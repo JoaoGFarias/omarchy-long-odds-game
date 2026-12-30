@@ -7,10 +7,10 @@ export const WAYS = [[1, 0], [0, 1], [-1, 0], [0, -1]];              // east, so
 export const dice = seed => { let s = seed >>> 0 || 1; return n => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) % n; }; };
 
 // Where the streets run: the first tile of each, from one edge to the other, with room for a block between.
-function lines(roll, size, fixed = []) {
+function lines(roll, size, fixed) {
   const list = [2];
   while (list.at(-1) < size - 4) {
-    const at = list.at(-1), pin = fixed.find(f => f > at), left = (pin ?? size - 4) - at;
+    const at = list.at(-1), pin = fixed?.find(f => f > at), left = (pin ?? size - 4) - at;
     list.push(at + (left <= 14 ? left : left < 22 ? left >> 1 : 9 + roll(6)));
   }
   return list;
@@ -23,14 +23,14 @@ export function buildCity(seed) {
   const bridges = ys.map((_, j) => j === 0 || j === ys.length - 1 || roll(2) === 0);
   const fill = (x, y, w, h, kind) => { for (let r = y; r < y + h; r++) for (let c = x; c < x + w; c++) tiles[r * W + c] = kind; };
   fill(0, 0, W, 1, WATER); fill(0, H - 1, W, 1, WATER); fill(0, 0, 1, H, WATER); fill(W - 1, 0, 1, H, WATER);
-  fill(RIVER + 2, 1, BANK - RIVER - 2, H - 2, WATER);
+  fill(RIVER + 2, 0, BANK - RIVER - 2, H, WATER);
   for (const x of xs) fill(x, 2, 2, ys.at(-1), ROAD);
   ys.forEach((y, j) => { fill(2, y, RIVER, 2, ROAD); fill(BANK, y, xs.at(-1) + 2 - BANK, 2, ROAD); if (bridges[j]) fill(RIVER, y, BANK - RIVER, 2, ROAD); });
   const blocks = [], buildings = [];
   for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < ys.length - 1; j++) {
     if (i === wet) continue;
     const x = xs[i] + 3, y = ys[j] + 3, w = xs[i + 1] - x - 1, h = ys[j + 1] - y - 1, luck = roll(10), kind = luck === 0 ? PARK : luck === 1 ? YARD : BUILDING;
-    blocks.push({ x, y, w, h, kind, side: i < wet ? 0 : 1 });
+    blocks.push({ x, y, w, h, kind });
     if (kind !== BUILDING) { fill(x, y, w, h, kind); continue; }
     // Houses side by side, with an alley one tile wide between some of them.
     const cut = (x, y, w, h) => {
@@ -61,10 +61,10 @@ export function route(city, from, to) {
   while (open.length) {
     open.sort((a, b) => far.get(b) - far.get(a));
     const n = open.pop();
-    if (n === to) break;
     const p = crossing(city, n);
     for (let way = 0; way < 4; way++) {
       const m = onward(city, n, way);
+      // Stryker disable next-line ConditionalExpression: crossing -1 is nowhere, so its distance is no number and never shorter
       if (m < 0) continue;
       const q = crossing(city, m), d = far.get(n) + Math.abs(q.x - p.x) + Math.abs(q.z - p.z);
       if (d < (far.get(m) ?? Infinity)) { far.set(m, d); back.set(m, n); if (!open.includes(m)) open.push(m); }

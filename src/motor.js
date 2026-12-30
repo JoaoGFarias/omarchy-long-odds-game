@@ -24,8 +24,10 @@ export const FUSE = 4;                       // seconds from catching fire to bl
 export function drive(car, { gas = 0, steer = 0, hand = false }, dt) {
   const k = CARS[car.kind], cos = Math.cos(car.angle), sin = Math.sin(car.angle);
   let along = car.vx * cos + car.vz * sin, side = car.vz * cos - car.vx * sin;
-  const braking = gas && along && Math.sign(gas) !== Math.sign(along) && Math.abs(along) > 0.5;
-  if (!car.wreck) along += gas * (braking ? 26 : k.push * Math.max(0, 1 - Math.abs(along) / (gas > 0 ? k.top : k.top * 0.35))) * dt;
+  const braking = Math.sign(gas) !== Math.sign(along) && Math.abs(along) > 0.5;
+  // Stryker disable next-line EqualityOperator: with no gas there is no push, whichever the limit
+  const limit = gas > 0 ? k.top : k.top * 0.35;
+  if (!car.wreck) along += gas * (braking ? 26 : k.push * Math.max(0, 1 - Math.abs(along) / limit)) * dt;
   along *= Math.exp(-(car.wreck ? 3 : hand ? 1.6 : gas ? 0.02 : 0.5) * dt);
   side *= Math.exp(-(hand ? k.grip * 0.22 : k.grip) * dt);
   // It turns as it rolls: hardly at a crawl, most at town speed, and less when fast.
@@ -77,6 +79,7 @@ export function hitWalls(city, car) {
     const { nx, nz, deep } = out, x = c.x - nx * c.r, z = c.z - nz * c.r;
     car.x += nx * deep; car.z += nz * deep;
     const [vx, vz] = paceAt(car, x, z), into = -(vx * nx + vz * nz);
+    // Stryker disable next-line EqualityOperator: with no closing speed the push is nothing either way
     if (into <= 0) continue;
     const push = into * 1.25 / easeAt(car, x, z, nx, nz);
     shove(car, x, z, nx * push, nz * push);
@@ -86,7 +89,11 @@ export function hitWalls(city, car) {
 }
 // Two cars: parts them if they touch, and swaps their pushes. Returns how hard they met, or 0.
 export function collide(a, b) {
-  const far = (CARS[a.kind].long + CARS[b.kind].long) / 2;
+  // Only a quick way out for cars too far apart to touch: looking further gives the same answer.
+  const sum = (CARS[a.kind].long + CARS[b.kind].long);
+  // Stryker disable next-line ArithmeticOperator: a longer reach only looks at more pairs that can't touch
+  const far = sum / 2;
+  // Stryker disable next-line ConditionalExpression,EqualityOperator,LogicalOperator: a weaker test only looks at more pairs that can't touch
   if (Math.abs(a.x - b.x) > far || Math.abs(a.z - b.z) > far) return 0;
   let worst = null;
   for (const p of circles(a)) for (const q of circles(b)) {
@@ -97,6 +104,7 @@ export function collide(a, b) {
   const { nx, nz, deep, x, z } = worst, ma = CARS[a.kind].heavy, mb = CARS[b.kind].heavy, share = mb / (ma + mb);
   a.x -= nx * deep * share; a.z -= nz * deep * share; b.x += nx * deep * (1 - share); b.z += nz * deep * (1 - share);
   const [ax, az] = paceAt(a, x, z), [bx, bz] = paceAt(b, x, z), into = (ax - bx) * nx + (az - bz) * nz;
+  // Stryker disable next-line EqualityOperator: with no closing speed the push is nothing, and 0 is returned either way
   if (into <= 0) return 0;
   const push = into * 1.3 / (easeAt(a, x, z, nx, nz) + easeAt(b, x, z, nx, nz));
   shove(a, x, z, -nx * push, -nz * push); shove(b, x, z, nx * push, nz * push);
@@ -104,7 +112,7 @@ export function collide(a, b) {
 }
 
 // Harm from a crash that hard: scratches cost nothing, and it grows with speed.
-export const harm = hard => hard < 4 ? 0 : (hard - 4) * 2.2;
+export const harm = hard => Math.max(0, hard - 4) * 2.2;
 // Takes health off a car. With none left it catches fire; true when that has just happened.
 export function hurt(car, much) {
   if (car.wreck || car.burning || much <= 0) return false;

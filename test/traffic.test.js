@@ -35,3 +35,47 @@ test('stuck for long enough, it noses its way out', () => {
 test('towards: the shorter way round, and never more than full lock', () => {
   const car = M.newCar('taxi', 0, 0, 3); assert.ok(T.towards(car, -10, -1).steer > 0); assert.equal(T.towards(car, 10, 0).steer, -1); assert.equal(T.towards({ ...car, angle: 0 }, 9, 0).steer, 0);
 });
+
+test('the lights change on the second', () => {
+  assert.deepEqual([0, 6.9, 7].map(t => T.green(0, 0, t)), [true, true, false]);
+  assert.deepEqual([8.9, 9, 15.9, 16].map(t => T.green(0, 1, t)), [false, true, true, false]);
+});
+// A saloon heading east from the first crossing, set down exactly, and what its driver makes of it in one short step.
+function step({ x = 40, z, v = 8, way = 0, next = 0, cruise = 10, wait = 0, things = [], time = 0, dt = 0.1, angle = 0 } = {}) {
+  const city = C.buildCity(1), a = C.crossing(city, 0), car = M.newCar('saloon', x, z ?? a.z + C.TILE / 2, angle), d = { car, from: 0, way, next, wait, cruise, goal: null };
+  car.vx = v * Math.cos(angle); car.vz = v * Math.sin(angle);
+  const how = T.driver(city, d, things.map(([f, s, r = 0.5]) => ({ x: car.x + f, z: car.z + s, r })), time, () => 0, dt);
+  return { ...how, d, city };
+}
+const east = () => { const city = C.buildCity(1); return { a: C.crossing(city, 0), b: C.crossing(city, 1) }; };
+test('it takes the next street only once it is past the middle of the crossing', () => {
+  const { a, b } = east(); assert.ok(b.x > a.x);
+  assert.equal(step({ x: b.x }).d.from, 0); assert.equal(step({ x: b.x + 0.5 }).d.from, 1);
+});
+test('it slows for a turn from just inside sixteen metres', () => {
+  const { b } = east(); assert.ok(step({ x: b.x - 16, next: 1 }).gas > 0); assert.equal(step({ x: b.x - 15, next: 1 }).gas, -1);
+});
+test('at a red light it stops, but not with its nose at the line or over it', () => {
+  const { b } = east(), nose = M.CARS.saloon.long / 2, red = { time: 7, v: 2 };
+  assert.equal(step({ x: b.x - nose - 4, ...red }).gas, 1); assert.equal(step({ x: b.x - nose - 4.5, ...red }).gas, -1);
+});
+test('what counts as in the way: ahead, within reach and no further to the side than the car is wide', () => {
+  const waits = how => step({ v: 0, z: 0, ...how }).d.wait > 0, look = M.CARS.saloon.long / 2 + 2.5;
+  assert.equal(waits(), false); assert.equal(waits({ things: [[3, 0]] }), true); assert.equal(waits({ things: [[0, 0.5]] }), false, 'beside');
+  assert.equal(waits({ things: [[look + 0.5, 0]] }), false); assert.equal(waits({ things: [[look + 0.4, 0]] }), true);
+  assert.equal(waits({ things: [[3, M.CARS.saloon.wide / 2, 0]] }), false); assert.equal(waits({ things: [[3, 0.9, 0]] }), true);
+  assert.equal(waits({ things: [[3, 0]], v: 0.5 }), false); assert.equal(waits({ things: [[3, 0]], v: 0.4 }), true);
+});
+test('it looks no further than 24 metres either way, however fast it goes', () => {
+  const braked = (angle, f, s) => step({ v: 30, cruise: 100, angle, things: [[f, s]] }).gas === -1;
+  for (const [angle, at] of [[0, d => [d, 0]], [Math.PI / 2, d => [0, d]]]) assert.deepEqual([24, 25].map(d => braked(angle, ...at(d))), [true, false]);
+});
+test('after seven seconds of waiting it creeps on', () => {
+  const stuck = wait => step({ v: 0, wait, dt: 0.5, things: [[3, 0]] }).gas;
+  assert.equal(stuck(6), 0); assert.equal(stuck(6.5), 1);
+});
+test('the pedals: brake well over its pace, coast a little over it, and hold it still', () => {
+  assert.equal(step({ v: 11.5 }).gas, 0); assert.equal(step({ v: 11.6 }).gas, -1);
+  assert.equal(step({ v: 0.25, cruise: 0.25 }).gas, 0); assert.equal(step({ v: 0.35, cruise: 0.3 }).gas, 0); assert.equal(step({ v: 0.2, cruise: 0 }).gas, 0);
+  assert.equal(step({ v: 0.25, cruise: 0 }).gas, -0.6);
+});

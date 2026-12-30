@@ -5,8 +5,8 @@ import { BUILDING, PARK, PAVEMENT, ROAD, TILE, W, WATER, WAYS, tileAt } from './
 import { CARS, inWall } from './motor.js';
 
 export const GIRTH = 0.45, STROLL = 1.5, RUN = 5.2;
-// The kinds of people. slow: how fast they are beside the others.
-export const LOOKS = [{ name: 'plain', slow: 1 }, { name: 'suit', slow: 1.05 }, { name: 'docker', slow: 0.95 }, { name: 'pensioner', slow: 0.6 }];
+// The kinds of people, in this order: anyone, a suit, a docker, a pensioner. slow: how fast they are beside the others.
+export const LOOKS = [{ slow: 1 }, { slow: 1.05 }, { slow: 0.95 }, { slow: 0.6 }];
 export const newPerson = (x, z, look, angle = 0) => ({ x, z, angle, look, hp: 20, state: 'walk', clock: 0, goal: null });
 const walkable = t => t === PAVEMENT || t === PARK, middle = (col, row) => ({ x: (col + 0.5) * TILE, z: (row + 0.5) * TILE });
 

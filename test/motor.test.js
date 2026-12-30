@@ -47,3 +47,24 @@ test('scratches cost nothing; harm grows, then fire, then a bang, once', () => {
   const car = M.newCar('runabout', 0, 0, 0); assert.equal(M.hurt(car, 0), false); assert.equal(M.hurt(car, 59), false); assert.equal(M.burn(car, 1), false); assert.equal(M.hurt(car, 5), true); assert.equal(car.hp, 0); assert.equal(M.hurt(car, 5), false);
   assert.equal(M.burn(car, M.FUSE - 0.1), false); assert.equal(car.wreck, false); assert.equal(M.burn(car, 0.2), true); assert.ok(car.wreck); assert.equal(M.burn(car, 1), false); assert.equal(M.hurt(car, 5), false);
 });
+
+test('at exactly half a metre a second the other pedal still pushes, not brakes', () => {
+  const car = Object.assign(M.newCar('saloon', 0, 0, 0), { vx: 0.5 }), k = M.CARS.saloon; M.drive(car, { gas: -1 }, 0.001);
+  close(car.vx, (0.5 - k.push * (1 - 0.5 / (k.top * 0.35)) * 0.001) * Math.exp(-0.00002), 1e-12);
+});
+test('touching a wall is not being in it; a hair from a corner leaves by the nearer side', () => {
+  assert.equal(M.inWall(field([3, 3]), { x: 11, z: 14, r: 1 }), null);
+  assert.deepEqual(M.inWall(field([0, 0]), { x: -6e-7, z: -8e-7, r: 1 }, t => t === BUILDING), { nx: 0, nz: -1, deep: -8e-7 + 1 });
+});
+test('of two walls as deep, the first one found pushes', () => {
+  assert.deepEqual(M.inWall(field([3, 2], [2, 3]), { x: 12.5, z: 12.5, r: 1 }), { nx: 0, nz: 1, deep: 0.5 });
+});
+test('cars side by side: just touching is not a crash, and overlapping they meet at the front first', () => {
+  const beside = z => [M.newCar('saloon', 0, 0, 0), Object.assign(M.newCar('saloon', 0, z, 0), { vz: -5 })], wide = M.CARS.saloon.wide;
+  const [a, b] = beside(wide); assert.equal(M.collide(a, b), 0); assert.equal(b.vz, -5);
+  const [c, d] = beside(wide - 0.1); assert.ok(M.collide(c, d) > 0); assert.ok(c.spin < 0 && d.spin > 0, `${c.spin} ${d.spin}`);
+});
+test('no harm, or less than none, never sets a car alight or mends it', () => {
+  const car = M.newCar('taxi', 0, 0, 0); assert.equal(M.hurt(car, -5), false); assert.equal(car.hp, M.CARS.taxi.hp);
+  car.hp = 0; assert.equal(M.hurt(car, 0), false); assert.equal(car.burning, 0);
+});

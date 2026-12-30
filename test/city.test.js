@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import * as C from '../src/city.js';
 
 const cities = Array.from({ length: 40 }, (_, n) => C.buildCity(n * 31 + 1));
@@ -41,3 +42,31 @@ test('the nearest crossing, and what lies outside the map', () => {
   assert.deepEqual([C.tileAt(city, -1, 9), C.tileAt(city, 9, -1), C.tileAt(city, C.W * 4, 9), C.tileAt(city, 9, C.H * 4)], [0, 0, 0, 0]);
 });
 test('luck begins somewhere even from nothing', () => { const roll = C.dice(0); assert.equal(new Set(Array.from({ length: 20 }, () => roll(1000))).size > 15, true); });
+
+test('a city is the same as when it was recorded: every tile, street, block and house', () => {
+  const hash = createHash('sha1');
+  for (let seed = 1; seed <= 200; seed++) { const { tiles, xs, ys, bridges, wet, blocks, buildings } = C.buildCity(seed); hash.update(tiles).update(JSON.stringify([xs, ys, bridges, wet, blocks, buildings])); }
+  assert.equal(hash.digest('hex'), 'c66ed50042acf0db048f4550fbad7bc0b6756a2b');
+});
+test('a street without a bridge stops at the water, and no street leads off the map', () => {
+  for (const city of cities) city.bridges.forEach((bridge, j) => assert.equal(C.tileAt(city, (city.xs[city.wet] + 3.5) * C.TILE, (city.ys[j] + 0.5) * C.TILE), bridge ? C.ROAD : C.WATER));
+  const city = cities[0], across = city.xs.length, last = across * city.ys.length - 1;
+  assert.deepEqual([C.onward(city, 0, 2), C.onward(city, 0, 3), C.onward(city, last, 0), C.onward(city, last, 1)], [-1, -1, -1, -1]);
+});
+test('the edge of the map, to the metre', () => {
+  const road = { tiles: new Uint8Array(C.W * C.H).fill(C.ROAD) }, wide = C.W * C.TILE, high = C.H * C.TILE;
+  assert.deepEqual([[0, 0], [wide - 1, high - 1], [-0.1, 9], [9, -0.1], [wide, 9], [9, high]].map(([x, z]) => C.tileAt(road, x, z)), [C.ROAD, C.ROAD, C.WATER, C.WATER, C.WATER, C.WATER]);
+});
+test('of two ways that are as short, the same one is taken as before', () => {
+  assert.equal(String(C.route(C.buildCity(44), 33, 61)), '33,34,35,36,37,26,27,28,39,50,61');
+  assert.deepEqual(C.route(cities[0], 1, 0), [1, 0]);
+});
+test('halfway between two streets, the first is the nearest', () => {
+  const city = cities[0], a = C.crossing(city, 0), b = C.crossing(city, 1), c = C.crossing(city, city.xs.length);
+  assert.equal(C.nearestCrossing(city, (a.x + b.x) / 2, a.z), 0); assert.equal(C.nearestCrossing(city, a.x, (a.z + c.z) / 2), 0);
+  assert.equal(C.nearestCrossing(city, (a.x + b.x) / 2 - 0.1, a.z), 0); assert.equal(C.nearestCrossing(city, (a.x + b.x) / 2 + 0.1, a.z), 1);
+});
+test('each lane runs two metres to the right of the middle of its street', () => {
+  const city = cities[0], p = C.crossing(city, 0);
+  assert.deepEqual([0, 1, 2, 3].map(way => { const { x, z } = C.lane(city, 0, way, 10); return [x - p.x, z - p.z]; }), [[10, 2], [-2, 10], [-10, -2], [2, -10]]);
+});
