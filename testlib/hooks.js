@@ -1,0 +1,1 @@
+window.T = { tick(n) { for (let i = 0; i < n && state === 'playing'; i++) update(1 / 120); }, get w() { return w; }, get g() { return w; }, get state() { return state; }, get tale() { return tale; }, get card() { return card; }, get spots() { return spots; }, busy: false, mine: () => true, door: () => door(w), show, calm, name: NAME };

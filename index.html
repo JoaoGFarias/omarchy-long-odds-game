@@ -1,0 +1,1734 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Long Odds</title>
+<meta name="description" content="Crime and odds in a port city, seen from above">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--background); color: var(--foreground); font-family: ui-monospace, "JetBrainsMono Nerd Font", monospace; }
+  canvas { display: block; }
+  #hud { position: fixed; inset: 16px 20px auto 20px; display: flex; justify-content: space-between; font-size: 20px; pointer-events: none; }
+  .screen { position: fixed; inset: 0; display: none; place-items: center; text-align: center; pointer-events: none; background: color-mix(in srgb, var(--background) 45%, transparent); }
+  .screen.show { display: grid; }
+  .screen > div { padding: 28px 44px; border-radius: 14px; background: color-mix(in srgb, var(--background) 88%, transparent); border: 1px solid color-mix(in srgb, var(--foreground) 14%, transparent); }
+  .screen button, .screen [data-click] { pointer-events: auto; }
+  .screen h1 { margin: 0 0 16px; font-size: 64px; letter-spacing: 4px; color: var(--accent); }
+  .screen p { margin: 8px 0; font-size: 18px; }
+  .key { color: var(--accent); }
+  .dim { color: color-mix(in srgb, var(--foreground) 55%, var(--background)); }
+  #hud { align-items: center; justify-content: flex-start; gap: 12px; font-size: 18px; } #hud > .dim { margin-left: auto; }
+  #hud > span, #tip { padding: 5px 12px; border-radius: 8px; background: color-mix(in srgb, var(--background) 86%, transparent); }
+  #hud, #panel, #herald { visibility: hidden; } .playing #hud, .playing #panel, .playing #herald { visibility: visible; }
+  #panel { position: fixed; inset: auto 20px 14px 20px; display: flex; align-items: center; gap: 10px; font-size: 16px; pointer-events: none; } #tip { margin-right: auto; } #tip:empty { visibility: hidden; } #panel button { pointer-events: auto; }
+  #herald { position: fixed; left: 50%; top: 70px; transform: translate(-50%, -12px); padding: 9px 26px; border-radius: 10px; font-size: 24px; font-weight: 700; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; background: color-mix(in srgb, var(--background) 92%, transparent); border: 2px solid var(--accent); } #herald.show { opacity: 1; transform: translate(-50%, 0); }
+  button { font: inherit; font-size: 17px; padding: 9px 16px; border-radius: 10px; cursor: pointer; color: var(--foreground); background: color-mix(in srgb, var(--foreground) 10%, var(--background)); border: 1px solid color-mix(in srgb, var(--foreground) 30%, transparent); } button:disabled { opacity: .45; cursor: default; } button b { color: var(--accent); }
+  .row { display: flex; gap: 10px; justify-content: center; margin: 13px 0; } .row .on { border-color: var(--accent); outline: 2px solid var(--accent); }
+  #stars { letter-spacing: 3px; } #stars b { display: inline-block; width: 13px; height: 13px; margin-right: 5px; transform: rotate(45deg); border: 2px solid var(--foreground); opacity: .35; } #stars b.on { background: var(--red); border-color: var(--red); opacity: 1; }
+  #gun { padding: 5px 12px; border-radius: 8px; background: color-mix(in srgb, var(--background) 86%, transparent); } .bar { position: relative; width: 190px; height: 18px; border-radius: 9px; overflow: hidden; background: color-mix(in srgb, var(--background) 80%, transparent); border: 1px solid color-mix(in srgb, var(--foreground) 40%, transparent); } .bar i { position: absolute; left: 0; height: 100%; background: var(--red); } #vest { height: 6px !important; bottom: 0; background: var(--cyan) !important; }
+  .pay { position: fixed; transform: translate(-50%, -50%); color: var(--yellow); font-size: 22px; font-weight: 700; pointer-events: none; animation: pay .9s ease-out forwards; text-shadow: 0 1px 3px var(--background); } @keyframes pay { to { transform: translate(-50%, -190%); opacity: 0; } }
+  #map { position: fixed; right: 20px; top: 66px; width: 180px; height: 180px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--foreground) 35%, transparent); visibility: hidden; } .playing #map { visibility: visible; }
+  #todo, #radio, #card { visibility: hidden; } .playing #todo, .playing #radio, .playing #card { visibility: visible; }
+  #todo { position: fixed; left: 20px; top: 66px; max-width: min(420px, calc(100vw - 270px)); padding: 9px 15px; border-radius: 10px; font-size: 18px; line-height: 1.35; background: color-mix(in srgb, var(--background) 90%, transparent); border-left: 5px solid var(--yellow); pointer-events: none; } #todo b { display: block; font-size: 26px; } #todo b:empty { display: none; } #todo b.late { color: var(--red-text); }
+  #radio { position: fixed; left: 50%; bottom: 66px; transform: translateX(-50%); width: max-content; max-width: min(760px, 88vw); padding: 7px 18px; border-radius: 8px; font-size: 18px; font-style: italic; text-align: center; background: color-mix(in srgb, var(--background) 92%, transparent); pointer-events: none; } #radio:empty { display: none; }
+  #card { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(620px, 88vw); max-height: 88vh; overflow: auto; box-sizing: border-box; padding: 24px 32px; border-radius: 14px; background: color-mix(in srgb, var(--background) 96%, transparent); border: 2px solid var(--yellow); font-size: 20px; line-height: 1.5; } #card h2 { margin: 0; font-size: 30px; color: var(--bright); } #card p { margin: 10px 0 0; } #card-who { font-weight: 700; } #card-who:empty { display: none; } #card .dim { font-size: 16px; }
+  @media (max-height: 640px) { #card { font-size: 15px; padding: 12px 20px; } #card h2 { font-size: 20px; } #todo { font-size: 14px; } #todo b { font-size: 18px; } }
+  #over-detail { max-width: 720px; line-height: 1.5; margin: 0 auto; }
+  [hidden] { display: none !important; }
+  #title h1 { margin-bottom: 6px; } #title p { margin: 5px 0; } #title .row { margin: 9px 0; }
+  #help table { margin: 12px auto; border-spacing: 20px 6px; font-size: 18px; text-align: left; }
+</style>
+<!-- three.js 0.180 and its bloom passes, as one global THREE. Game Vibes keeps
+     three.min.js beside the games, since a page opened from a file can load a
+     script next to it but not a module. -->
+<script src="../three.min.js"></script>
+</head>
+<body>
+<div id="hud"><span id="score">0</span><span id="odds"></span><span id="stars" aria-hidden="true"></span><span class="dim"><span data-say="best"></span> <span id="best">—</span></span></div>
+
+<div id="herald" aria-hidden="true"></div>
+<div id="todo"><span id="todo-text"></span><b id="todo-time"></b></div>
+<div id="radio" aria-hidden="true"></div>
+<div id="card" hidden><h2 id="card-name"></h2><p id="card-who"></p><p id="card-text"></p><p class="dim" data-say="cardKey"></p></div>
+<div id="panel"><span id="tip"></span><span id="gun"></span><span class="bar"><i id="hp"></i><i id="vest"></i></span></div><canvas id="map" width="180" height="180" aria-hidden="true"></canvas>
+
+<div id="title" class="screen show"><div>
+  <h1 data-say="title"></h1>
+  <p data-say="goal"></p>
+  <p class="dim" data-say="adult"></p>
+  <button id="begin" class="plain" data-say="begin"></button>
+  <button id="resume" class="plain" data-say="resume" hidden></button>
+  <button id="fresh" class="plain" data-say="fresh" hidden></button>
+  <p class="dim"><button id="to-options" class="plain" data-say="optionsKey"></button></p>
+</div></div>
+
+<div id="paused" class="screen"><div>
+  <h1 data-say="paused"></h1>
+  <p id="standing"></p>
+  <p><button id="go-on" class="plain" data-say="resumeKey"></button></p>
+  <p><button id="to-options-too" class="plain" data-say="optionsKey"></button></p>
+  <p class="leave"><button id="leave" class="plain" data-say="leave"></button></p>
+</div></div>
+
+<div id="over" class="screen"><div>
+  <h1 id="over-title"></h1>
+  <p id="over-detail"></p>
+  <p id="over-best" class="key"></p>
+  <button id="again" class="plain" data-say="again"></button>
+</div></div>
+
+<div id="help" class="screen"><div>
+  <h1 data-say="controls"></h1>
+  <table>
+    <tr><td class="key" data-say="arrows"></td><td data-say="kWalk"></td></tr>
+    <tr><td class="key">E</td><td data-say="kDoor"></td></tr>
+    <tr><td class="key" data-say="space"></td><td data-say="kShoot"></td></tr>
+    <tr><td class="key">X</td><td data-say="kFire"></td></tr>
+    <tr><td class="key">C</td><td data-say="kSwap"></td></tr>
+    <tr><td class="key" data-say="mouse"></td><td data-say="kMouse"></td></tr>
+    <tr><td class="key">Esc / P</td><td data-say="kPause"></td></tr>
+    <tr><td class="key">M</td><td data-say="kMute"></td></tr>
+    <tr><td class="key">I</td><td data-say="kInfo"></td></tr>
+    <tr><td class="key">O</td><td data-say="kOptions"></td></tr>
+  </table>
+  <p class="dim" data-say="close"></p>
+</div></div>
+
+<script type="module">
+
+// =============================================================================
+// SETTINGS — change these.
+// NAME namespaces saved data. PALETTE is the desktop's theme, which Game Vibes hands the game
+// as it opens; the colours written here only stand in without one, so leave them and take
+// every colour in the game from PALETTE.
+// =============================================================================
+const NAME = 'long-odds';
+const PALETTE = themed({
+  mode: 'dark',
+  background: '#1a1b26', foreground: '#a9b1d6', accent: '#7aa2f7', muted: '#414868',
+  red: '#f7768e', green: '#9ece6a', yellow: '#e0af68', blue: '#7aa2f7', magenta: '#ad8ee6', cyan: '#449dab', orange: '#eb927b',
+});
+const BEST_IS = 'higher';                 // 'lower' for times and move counts: then only a won round can set it
+const formatScore = value => Math.floor(value).toLocaleString(LANG);
+const KEY_REPEAT = true;                  // true: a held move key repeats, for cursors on boards and cards
+
+const ACTIONS = {
+  left: ['ArrowLeft', 'a'], right: ['ArrowRight', 'd'], up: ['ArrowUp', 'w'], down: ['ArrowDown', 's'],
+  action: ['Space'], door: ['e', 'Enter'], fire: ['x'], swap: ['c'], pause: ['Escape', 'p'], leave: ['q'], mute: ['m'], help: ['/', '?'], options: ['o'],
+  info: ['i'],
+};
+const PAD = { 1: 'Space', 2: 'x', 3: 'e', 5: 'c', 6: 'ArrowDown', 7: 'ArrowUp', 8: '?' };      // what a gamepad's other buttons press
+
+// ---- Kit: what every game shares and can be tested without a page ----------------------------------
+// Languages. words: { en: { key: 'text with {gaps}' or { one, other } }, ... }. English has every key; a
+// language that lacks one falls back to it. wanted: the languages the player prefers, best first.
+function pickLanguage(words, wanted) {
+  for (const tag of wanted) {
+    const short = tag.toLowerCase().split('-')[0];
+    if (words[short]) return short;
+  }
+  return 'en';
+}
+function speaker(words, lang) {
+  const plural = new Intl.PluralRules(lang), number = new Intl.NumberFormat(lang);
+  return (key, gaps = {}) => {
+    const entry = words[lang][key] ?? words.en[key] ?? key, text = typeof entry === 'string' ? entry : entry[plural.select(gaps.n)] ?? entry.other;
+    return text.replace(/\{(\w+)\}/g, (gap, name) => typeof gaps[name] === 'number' ? number.format(gaps[name]) : gaps[name] ?? gap);
+  };
+}
+
+// Colours are '#rrggbb'. contrast: 1 for the same, 21 for black on white. readable: the colour itself, or as
+// near to it as can be read on the ground it stands on. blend: k of the way from a to b.
+const parts = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+const light = hex => parts(hex).map(v => v > 10 ? ((v / 255 + 0.055) / 1.055) ** 2.4 : v / 255 / 12.92).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+const contrast = (a, b) => { const [low, high] = [light(a), light(b)].sort((x, y) => x - y); return (high + 0.05) / (low + 0.05); };
+const blend = (a, b, k) => '#' + parts(a).map((v, i) => Math.round(v + (parts(b)[i] - v) * k).toString(16).padStart(2, '0')).join('');
+function readable(color, ground, least) {
+  const [goal] = ['#000000', '#ffffff'].sort((a, b) => contrast(b, ground) - contrast(a, ground));
+  let k = 0;
+  while (contrast(blend(color, goal, k), ground) < least) k += 0.05;
+  return blend(color, goal, k);
+}
+
+// A log of what happened, kept short. It stays on this computer, and leaves out where files are.
+function logbook(clock, size) {
+  const lines = [], plain = text => text.replace(/(\w+:\/)?\/[^\s"'()]*\/([^\s"'()/#?]*)([#?][^\s"'():]*)?/g, '$2');
+  return {
+    add(level, event, data) { lines.push(`${(clock() / 1000).toFixed(1)} ${level} ${event}${data === undefined ? '' : ` ${plain(JSON.stringify(data))}`}`); if (lines.length > size) lines.shift(); },
+    lines: () => [...lines],
+  };
+}
+
+// Draws a little coarser while the computer can't keep up, and tries finer again now and then, less often
+// each time that fails. Give it the length of every frame; it answers with the share of full sharpness.
+function pacer() {
+  let share = 1, time = 0, frames = 0, late = 0, good = 0, patience = 4;
+  return dt => {
+    time += dt; frames++; if (dt > 0.022) late++;
+    if (time < 2) return share;
+    if (late * 2 > frames) { share = Math.max(0.55, share - 0.15); good = 0; patience *= 2; }
+    else if (++good === patience) { share = Math.min(1, share + 0.15); good = 0; }
+    time = frames = late = 0;
+    return share;
+  };
+}
+
+// Gathers lines for a screen reader and hands them over together, so that none cuts off the one before.
+function caller(wait) {
+  let lines = [], since = 0, last;
+  return {
+    say(text) { if (text && lines.at(-1) !== text) lines.push(text); },
+    next(dt) {
+      since += dt;
+      if (!lines.length || since < wait) return null;
+      const text = lines.map(line => /[.!?:]$/.test(line) ? line : `${line}.`).join(' ');
+      lines = []; since = 0;
+      return last = text === last ? `${text}\u00a0` : text;      // the same words twice would not be read again
+    },
+  };
+}
+
+// The keys that a gamepad's buttons and stick stand for. map: button number to key.
+function padKeys(pads, map) {
+  const keys = new Set();
+  for (const pad of pads) {
+    if (!pad) continue;
+    pad.buttons.forEach((button, i) => { if (button.pressed && map[i]) keys.add(map[i]); });
+    const [x, y] = pad.axes;
+    if (x < -0.5) keys.add('ArrowLeft');
+    if (x > 0.5) keys.add('ArrowRight');
+    if (y < -0.5) keys.add('ArrowUp');
+    if (y > 0.5) keys.add('ArrowDown');
+  }
+  return keys;
+}
+// Every word the game shows, by language. Texts name keys as {Space}; numbers go in as {n}.
+// Jobs: j_ the name, b_ what is said on the phone, s_<job><step> what to do now, d_ what comes of it, r_ the radio afterwards.
+const WORDS = {
+  en: {
+    title: 'The Long Odds', goal: 'Ada Rusk drove an ambulance, until the night she was late. Now the payphones of Vantry ring for her.', adult: 'For adults: violence and blood.',
+    fresh: '{N} starts a new story', resume: 'Press {Space} to go on', cardKey: '{Space} to go on', kWalk: 'Walk, or drive and steer', kDoor: 'Get into a car or out of it, or pick up the phone', kShoot: 'Shoot on foot; handbrake in a car', kFire: 'Shoot from a car', kSwap: 'Next weapon', kMouse: 'Aim and shoot, on foot',
+    dead: 'DEAD', held: 'ARRESTED', settled: 'The bets on you are settled.', odds: '{n} to 1', tipDoor: '{E} to get in', tipPhone: '{E} to answer', ringing: 'A phone is ringing. Follow the arrow.', stands: 'Health {hp}. Money {n}. Wanted {w} of 6. {todo}',
+    pistol: 'Pistol', scatter: 'Scattergun', rattler: 'Rattler', bare: 'No weapon', health: 'Bandages', armour: 'Vest', runabout: 'Pip runabout', saloon: 'Marlow saloon', taxi: 'Vantry taxi', racer: 'Kestrel', van: 'Hobb van', ambulance: 'Ambulance', lorry: 'Dray lorry', police: 'Police car', wantedNow: 'Wanted: {n} of 6', sprayed: 'New coat. Nobody knows this car.', crushed: 'Crushed. There never was a car.', stops: { one: '1 to go', other: '{n} to go' }, respect: 'Respect',
+    exchange: 'Unknown caller', nobody: 'A torn yellow slip', ada: 'Ada', local: 'The Local', halcyon: 'Halcyon Mutual', magpies: 'The Magpies', vigil: 'The Vigil',
+    failed: 'JOB LOST', f_down: 'You went down.', f_wreck: 'The car is scrap.', f_dead: 'Somebody died. That was not the deal.', f_time: 'Too late.', f_left: 'You left your post.', f_lost: 'You lost him.', f_seen: 'He saw you.', done: 'JOB DONE',
+    j_wrong: 'Wrong Number', b_wrong: 'There is a saloon beside you with the key in it. The east quay, a hundred seconds. Nobody has managed it yet.', s_wrong0: 'Get into the saloon', s_wrong1: 'Drive to the east quay', d_wrong: 'A pause on the line, and somewhere behind it, people groaning. "Well. That is awkward."', r_wrong: 'RADIO: And a surprise finish on the east side tonight, listeners. A real outsider.',
+    j_hands: 'Show of Hands', b_hands: 'We are dockers. We vote on things. Tonight we voted to break a strike of our own, for the insurance. Take the lorry to the market and back. Hurt no one: they are our cousins.', s_hands0: 'Get into the lorry', s_hands1: 'Take the lorry to the market. Hurt nobody', s_hands2: 'Bring the lorry back to the docks', d_hands: 'Eleven hands go up to keep you. One stays down. He says it is nothing personal.', r_hands: 'RADIO: The Local by a short head. We will have that robbery on Mill Street for you in a moment.',
+    j_act: 'Act of God', b_act: 'Halcyon Mutual insures this city, and lately it has been too lucky. We need three crashes. Loud ones. A death, however, would cost us money.', s_act0: 'Crash hard three times. Nobody may die', s_act1: 'Lose the police', s_act2: 'Sign the papers at the tower', d_act: 'Three forms, already filled in. The times on them are from before you crashed.', r_act: 'RADIO: Police are on their way to a robbery on Mill Street. ... Any second now. ... There it is.',
+    j_scrap: 'Scrap Value', b_scrap: 'Ines here. I do the books for the Magpies: twenty-eight and I have never lost a receipt. Two cars have to stop existing. The Kestrel by the arcade first.', s_scrap0: 'Take the Kestrel by the arcade', s_scrap1: 'Bring it to the crusher', s_scrap2: 'Now the taxi by the station', s_scrap3: 'Bring the taxi to the crusher', d_scrap: 'Ines shares her chips with you on the bonnet of something flat. It is the best evening you have had in a year.', r_scrap: 'RADIO: They are cheering in the cafés tonight. No reason. Just cheering.',
+    j_hours: 'Visiting Hours', b_hours: 'The Vigil looks after this parish now that nobody else does. Five people need a doctor and we have an ambulance and no driver. You used to do this, did you not?', s_hours0: 'Get into the ambulance', s_hours1: 'Reach all five patients. Hurt nobody', s_hours2: 'Bring them to the hall', d_hours: 'All five live. You sit in the cab until your hands stop shaking. You tell them it was the traffic, that other time.', r_hours: 'RADIO: Five from five! Who had five from five? Ahem. The weather.',
+    j_even: 'Even Money', b_even: 'They are coming to take the market from us tonight. Stand there for fifty seconds and make sure they do not. There is a pistol by the phone.', s_even0: 'Hold the market', s_even1: 'Lose the police', d_even: 'The market is held. Someone has chalked numbers on the wall, and crossed most of them out.', r_even: 'RADIO: A close thing at the market. Closer than the numbers said.',
+    j_heat: 'Dead Heat', b_heat: 'A race. Arcade, tower, station, park, quay. The others have started. Win or lose, we pay. We only want to see how you do it.', s_heat0: 'Get into the Kestrel', s_heat1: 'Through all five corners, in order', d_heat: 'There is a crowd at the quay, at this hour. Each of them holds a small yellow slip.', r_heat: 'RADIO: Tear up your slips or cash them in, listeners. Your library slips, I mean.',
+    j_slips: 'Reading the Slips', b_slips: 'On the ground by the phone, a yellow slip. RUSK, 9 to 1, and a date: tonight. A man in a good coat collects them at the arcade.', s_slips0: 'Go to the arcade', s_slips1: 'Follow the man in the suit. Not too close', s_slips2: 'They saw you. Lose the police', d_slips: 'A room full of phones and a board as wide as the wall. Every robbery, every fire, every gang fight in Vantry: written down before it happens. Your name is at the top.', r_slips: 'RADIO: Hello, Ada.',
+    j_fixed: 'Fixed', b_fixed: 'So the war is a season, and the gangs do not know it. Then let us spoil the results. One van, two deliveries, two gangs who must never compare notes.', s_fixed0: 'Get into the van', s_fixed1: 'First delivery: the docks', s_fixed2: 'Second delivery: the tower', s_fixed3: 'They compared notes. Fight your way out', d_fixed: 'On the wide board a hand rubs out a number, writes another, rubs it out again.', r_fixed: 'RADIO: We are hearing of ... no. That cannot be right. We are hearing of nothing at all.',
+    j_late: 'Late', b_late: 'Ines has read the old ledgers. "There is an entry with your name on it, from before. A man on the quay, an ambulance, and a price for every minute. Drive it again. Show me it could not be done."', s_late0: 'Get into the ambulance', s_late1: 'Drive the old call to the quay, against the old clock', s_late2: 'Go back to the phone', d_late: 'They paid you to be slow. You thought it was about insurance. They were betting on whether he would live, and he was her brother. Ines puts down the phone, very gently.', r_late: 'RADIO: No commentary tonight.',
+    j_closing: 'Closing Prices', b_closing: 'The biggest bet on the board is that you die on Closing Night. Whoever still thinks well of you will come along. Break into the Exchange and take the ledger.', s_closing0: 'Fight your way into the Exchange', s_closing1: 'Get away with the ledger', d_closing: 'The ledger is heavy. The whole city is in it: who paid, who fell, and what it was worth.', r_closing: 'RADIO: This is the last week of the season. Place your ... stay indoors.',
+    j_night: 'Closing Night', b_night: 'Nobody calls. You dial the number yourself. "It is Ada. Tonight I am driving across this city, and you can all watch."', s_night0: 'Cross the city to the hall', s_night1: 'Now to the tower. Everyone is out tonight', s_night2: 'Three phones are ringing. Answer one, on foot: quay, Exchange, or the first phone', d_night: 'For the first time tonight, nobody is shooting.', r_night: 'RADIO: ...',
+    e_settle: 'SETTLED', t_settle: 'At the quay you put the car in the water, with your coat at the wheel. Those who bet on your death come to be paid, all of them at once, and by morning the Exchange has nothing left. You leave with no money and no name. The driver was never found.', e_house: 'THE HOUSE', t_house: 'The chair behind the phones is still warm. You sit down. The board needs a new name at the top, so you look out at the street until you see someone in a hurry. Then you pick up a phone and dial. "There is a saloon beside you with the key in it."', e_void: 'ALL BETS ARE OFF', t_void: 'You read the ledger into the radio, page after page, and when you come to your own name you read that too. Every faction in Vantry comes looking for you. The count of what you are worth runs down to nothing.', ines: 'A flat little car stops beside you and a door opens. "Get in," says Ines. "I am still angry. Get in."', noInes: 'You wait for a car that does not come, and then you start to walk.', wasLate: 'You were slow on the old call, even now. You still do not know if it could be done.', wasQuick: 'You made the old call in time. It could always have been done.',
+  },
+  pt: {
+    title: 'The Long Odds', goal: 'Ada Rusk dirigia uma ambulância, até a noite em que chegou tarde. Agora os orelhões de Vantry tocam para ela.', adult: 'Para adultos: violência e sangue.',
+    fresh: '{N} começa uma nova história', resume: 'Pressione {Space} para continuar', cardKey: '{Space} para continuar', kWalk: 'Andar, ou dirigir e virar', kDoor: 'Entrar no carro ou sair dele, ou atender o telefone', kShoot: 'Atirar a pé; freio de mão no carro', kFire: 'Atirar de dentro do carro', kSwap: 'Próxima arma', kMouse: 'Mirar e atirar, a pé',
+    dead: 'MORTA', held: 'PRESA', settled: 'As apostas em você foram pagas.', odds: '{n} para 1', tipDoor: '{E} para entrar', tipPhone: '{E} para atender', ringing: 'Um telefone está tocando. Siga a seta.', stands: 'Saúde {hp}. Dinheiro {n}. Procurada {w} de 6. {todo}',
+    pistol: 'Pistola', scatter: 'Espingarda', rattler: 'Matraca', bare: 'Sem arma', health: 'Curativos', armour: 'Colete', runabout: 'Compacto Pip', saloon: 'Sedã Marlow', taxi: 'Táxi de Vantry', racer: 'Kestrel', van: 'Furgão Hobb', ambulance: 'Ambulância', lorry: 'Caminhão Dray', police: 'Viatura', wantedNow: 'Procurada: {n} de 6', sprayed: 'Pintura nova. Ninguém conhece este carro.', crushed: 'Prensado. Esse carro nunca existiu.', stops: { one: 'Falta 1', other: 'Faltam {n}' }, respect: 'Respeito',
+    exchange: 'Número desconhecido', nobody: 'Um papelzinho amarelo rasgado', ada: 'Ada', local: 'O Sindicato', halcyon: 'Halcyon Seguros', magpies: 'As Pegas', vigil: 'A Vigília',
+    failed: 'SERVIÇO PERDIDO', f_down: 'Você caiu.', f_wreck: 'O carro virou sucata.', f_dead: 'Alguém morreu. Não era esse o trato.', f_time: 'Tarde demais.', f_left: 'Você abandonou o posto.', f_lost: 'Você o perdeu de vista.', f_seen: 'Ele viu você.', done: 'SERVIÇO FEITO',
+    j_wrong: 'Número errado', b_wrong: 'Tem um sedã ao seu lado com a chave dentro. O cais leste, cem segundos. Ninguém conseguiu até hoje.', s_wrong0: 'Entre no sedã', s_wrong1: 'Vá até o cais leste', d_wrong: 'Uma pausa na linha e, em algum lugar atrás dela, gente resmungando. "Bem. Que situação."', r_wrong: 'RÁDIO: E um final surpreendente na zona leste esta noite, ouvintes. Um verdadeiro azarão.',
+    j_hands: 'Mãos ao alto', b_hands: 'Somos estivadores. Votamos em tudo. Hoje votamos em furar nossa própria greve, por causa do seguro. Leve o caminhão ao mercado e volte. Não machuque ninguém: são nossos primos.', s_hands0: 'Entre no caminhão', s_hands1: 'Leve o caminhão ao mercado. Não machuque ninguém', s_hands2: 'Traga o caminhão de volta às docas', d_hands: 'Onze mãos se levantam para ficar com você. Uma continua abaixada. Ele diz que não é nada pessoal.', r_hands: 'RÁDIO: O Sindicato, por meia cabeça. Já traremos aquele assalto na Rua do Moinho.',
+    j_act: 'Ato de Deus', b_act: 'A Halcyon Seguros cobre esta cidade, que anda com sorte demais. Precisamos de três batidas. Barulhentas. Já uma morte nos custaria dinheiro.', s_act0: 'Bata forte três vezes. Ninguém pode morrer', s_act1: 'Despiste a polícia', s_act2: 'Assine os papéis na torre', d_act: 'Três formulários, já preenchidos. Os horários são de antes das batidas.', r_act: 'RÁDIO: A polícia está a caminho de um assalto na Rua do Moinho. ... A qualquer momento. ... Pronto.',
+    j_scrap: 'Valor de sucata', b_scrap: 'Aqui é a Ines. Cuido das contas das Pegas: vinte e oito anos e nunca perdi um recibo. Dois carros precisam deixar de existir. Primeiro o Kestrel perto do fliperama.', s_scrap0: 'Pegue o Kestrel perto do fliperama', s_scrap1: 'Leve-o à prensa', s_scrap2: 'Agora o táxi perto da estação', s_scrap3: 'Leve o táxi à prensa', d_scrap: 'Ines divide as batatas fritas com você no capô de alguma coisa achatada. É a melhor noite que você tem em um ano.', r_scrap: 'RÁDIO: Estão comemorando nos cafés hoje. Sem motivo. Só comemorando.',
+    j_hours: 'Horário de visita', b_hours: 'A Vigília cuida desta paróquia, já que ninguém mais cuida. Cinco pessoas precisam de médico, e temos uma ambulância sem motorista. Você fazia isso, não fazia?', s_hours0: 'Entre na ambulância', s_hours1: 'Chegue aos cinco pacientes. Não machuque ninguém', s_hours2: 'Leve-os ao salão', d_hours: 'Os cinco sobrevivem. Você fica na cabine até as mãos pararem de tremer. Diz a eles que da outra vez foi o trânsito.', r_hours: 'RÁDIO: Cinco de cinco! Quem tinha cinco de cinco? Hã. A previsão do tempo.',
+    j_even: 'Cara ou coroa', b_even: 'Eles vêm tomar o mercado de nós esta noite. Fique lá cinquenta segundos e não deixe. Tem uma pistola perto do telefone.', s_even0: 'Defenda o mercado', s_even1: 'Despiste a polícia', d_even: 'O mercado resistiu. Alguém escreveu números a giz na parede e riscou quase todos.', r_even: 'RÁDIO: Foi por pouco no mercado. Mais pouco do que diziam os números.',
+    j_heat: 'Empate técnico', b_heat: 'Uma corrida. Fliperama, torre, estação, parque, cais. Os outros já largaram. Ganhe ou perca, pagamos. Só queremos ver como você corre.', s_heat0: 'Entre no Kestrel', s_heat1: 'Passe pelas cinco esquinas, em ordem', d_heat: 'Há uma multidão no cais, a esta hora. Cada um segura um papelzinho amarelo.', r_heat: 'RÁDIO: Rasguem seus papéis ou troquem por dinheiro, ouvintes. Os da biblioteca, claro.',
+    j_slips: 'Lendo os papéis', b_slips: 'No chão, perto do telefone, um papel amarelo. RUSK, 9 para 1, e uma data: hoje. Um homem de casaco bom os recolhe no fliperama.', s_slips0: 'Vá ao fliperama', s_slips1: 'Siga o homem de terno. Não chegue perto demais', s_slips2: 'Viram você. Despiste a polícia', d_slips: 'Uma sala cheia de telefones e um quadro da largura da parede. Cada assalto, cada incêndio, cada briga de gangues em Vantry: escritos antes de acontecer. Seu nome está no topo.', r_slips: 'RÁDIO: Olá, Ada.',
+    j_fixed: 'Resultado combinado', b_fixed: 'Então a guerra é um campeonato, e as gangues não sabem. Vamos estragar os resultados. Um furgão, duas entregas, duas gangues que nunca podem conversar.', s_fixed0: 'Entre no furgão', s_fixed1: 'Primeira entrega: as docas', s_fixed2: 'Segunda entrega: a torre', s_fixed3: 'Eles conversaram. Abra caminho à força', d_fixed: 'No grande quadro, uma mão apaga um número, escreve outro e apaga de novo.', r_fixed: 'RÁDIO: Recebemos notícia de ... não. Não pode ser. Não recebemos notícia nenhuma.',
+    j_late: 'Tarde', b_late: 'Ines leu os livros antigos. "Tem um registro com seu nome, de antes. Um homem no cais, uma ambulância e um preço para cada minuto. Faça o caminho de novo. Mostre que não dava."', s_late0: 'Entre na ambulância', s_late1: 'Refaça a chamada antiga até o cais, contra o relógio antigo', s_late2: 'Volte ao telefone', d_late: 'Pagaram para você ir devagar. Você achou que era coisa de seguro. Apostavam se ele viveria, e ele era irmão dela. Ines desliga o telefone, com muito cuidado.', r_late: 'RÁDIO: Sem comentários esta noite.',
+    j_closing: 'Preços de fechamento', b_closing: 'A maior aposta do quadro é que você morre na Noite de Encerramento. Quem ainda gosta de você vai junto. Invada a Bolsa e pegue o livro.', s_closing0: 'Entre na Bolsa à força', s_closing1: 'Fuja com o livro', d_closing: 'O livro é pesado. A cidade inteira está nele: quem pagou, quem caiu e quanto valeu.', r_closing: 'RÁDIO: Esta é a última semana da temporada. Façam suas ... fiquem em casa.',
+    j_night: 'Noite de Encerramento', b_night: 'Ninguém liga. É você quem disca. "É a Ada. Hoje vou atravessar esta cidade, e vocês todos podem assistir."', s_night0: 'Atravesse a cidade até o salão', s_night1: 'Agora até a torre. Todos saíram às ruas', s_night2: 'Três telefones tocam. Atenda um, a pé: o cais, a Bolsa ou o primeiro telefone', d_night: 'Pela primeira vez esta noite, ninguém está atirando.', r_night: 'RÁDIO: ...',
+    e_settle: 'CONTAS ACERTADAS', t_settle: 'No cais, você joga o carro na água com seu casaco ao volante. Quem apostou na sua morte vem receber, todos de uma vez, e de manhã a Bolsa não tem mais nada. Você parte sem dinheiro e sem nome. A motorista nunca foi encontrada.', e_house: 'A BANCA', t_house: 'A cadeira atrás dos telefones ainda está quente. Você se senta. O quadro precisa de um nome novo no topo, então você olha para a rua até ver alguém com pressa. Aí pega um telefone e disca. "Tem um sedã ao seu lado com a chave dentro."', e_void: 'APOSTAS ANULADAS', t_void: 'Você lê o livro no rádio, página por página, e quando chega ao seu próprio nome lê também. Todas as facções de Vantry vêm atrás de você. A conta do que você vale desce até zero.', ines: 'Um carrinho baixo para ao seu lado e uma porta se abre. "Entra", diz Ines. "Ainda estou com raiva. Entra."', noInes: 'Você espera um carro que não vem, e então começa a andar.', wasLate: 'Você foi lenta na chamada antiga, mesmo agora. Continua sem saber se dava.', wasQuick: 'Você fez a chamada antiga a tempo. Sempre deu.',
+  },
+  es: {
+    title: 'The Long Odds', goal: 'Ada Rusk conducía una ambulancia, hasta la noche en que llegó tarde. Ahora las cabinas de Vantry suenan para ella.', adult: 'Para adultos: violencia y sangre.',
+    fresh: '{N} empieza una historia nueva', resume: 'Pulsa {Space} para seguir', cardKey: '{Space} para seguir', kWalk: 'Andar, o conducir y girar', kDoor: 'Subir al coche o bajar, o contestar el teléfono', kShoot: 'Disparar a pie; freno de mano en el coche', kFire: 'Disparar desde el coche', kSwap: 'Arma siguiente', kMouse: 'Apuntar y disparar, a pie',
+    dead: 'MUERTA', held: 'DETENIDA', settled: 'Las apuestas sobre ti están pagadas.', odds: '{n} a 1', tipDoor: '{E} para subir', tipPhone: '{E} para contestar', ringing: 'Suena un teléfono. Sigue la flecha.', stands: 'Salud {hp}. Dinero {n}. Búsqueda {w} de 6. {todo}',
+    pistol: 'Pistola', scatter: 'Escopeta', rattler: 'Carraca', bare: 'Sin arma', health: 'Vendas', armour: 'Chaleco', runabout: 'Utilitario Pip', saloon: 'Berlina Marlow', taxi: 'Taxi de Vantry', racer: 'Kestrel', van: 'Furgoneta Hobb', ambulance: 'Ambulancia', lorry: 'Camión Dray', police: 'Coche patrulla', wantedNow: 'Búsqueda: {n} de 6', sprayed: 'Pintura nueva. Nadie conoce este coche.', crushed: 'Prensado. Ese coche nunca existió.', stops: { one: 'Falta 1', other: 'Faltan {n}' }, respect: 'Respeto',
+    exchange: 'Número desconocido', nobody: 'Un papelito amarillo roto', ada: 'Ada', local: 'El Gremio', halcyon: 'Seguros Halcyon', magpies: 'Las Urracas', vigil: 'La Vigilia',
+    failed: 'TRABAJO PERDIDO', f_down: 'Has caído.', f_wreck: 'El coche es chatarra.', f_dead: 'Ha muerto alguien. Ese no era el trato.', f_time: 'Demasiado tarde.', f_left: 'Has dejado tu puesto.', f_lost: 'Lo has perdido.', f_seen: 'Te ha visto.', done: 'TRABAJO HECHO',
+    j_wrong: 'Número equivocado', b_wrong: 'Hay una berlina a tu lado con la llave puesta. El muelle este, cien segundos. Nadie lo ha logrado todavía.', s_wrong0: 'Sube a la berlina', s_wrong1: 'Conduce hasta el muelle este', d_wrong: 'Una pausa en la línea y, en algún lugar detrás, gente que se queja. "Vaya. Qué incómodo."', r_wrong: 'RADIO: Y un final sorprendente en el este esta noche, oyentes. Nadie contaba con ella.',
+    j_hands: 'A mano alzada', b_hands: 'Somos estibadores. Lo votamos todo. Hoy hemos votado romper nuestra propia huelga, por el seguro. Lleva el camión al mercado y vuelve. No hagas daño a nadie: son primos nuestros.', s_hands0: 'Sube al camión', s_hands1: 'Lleva el camión al mercado. No hagas daño a nadie', s_hands2: 'Devuelve el camión a los muelles', d_hands: 'Once manos se alzan para que te quedes. Una sigue bajada. Dice que no es nada personal.', r_hands: 'RADIO: El Gremio, por una cabeza. Enseguida les contamos ese atraco en la calle del Molino.',
+    j_act: 'Fuerza mayor', b_act: 'Seguros Halcyon asegura esta ciudad, que últimamente tiene demasiada suerte. Necesitamos tres choques. Ruidosos. Un muerto, en cambio, nos costaría dinero.', s_act0: 'Choca fuerte tres veces. No puede morir nadie', s_act1: 'Despista a la policía', s_act2: 'Firma los papeles en la torre', d_act: 'Tres formularios ya rellenados. Las horas son de antes de los choques.', r_act: 'RADIO: La policía va hacia un atraco en la calle del Molino. ... En cualquier momento. ... Ahí está.',
+    j_scrap: 'Valor de chatarra', b_scrap: 'Soy Ines. Llevo las cuentas de las Urracas: veintiocho años y nunca he perdido un recibo. Dos coches tienen que dejar de existir. Primero el Kestrel junto a los recreativos.', s_scrap0: 'Coge el Kestrel junto a los recreativos', s_scrap1: 'Llévalo a la prensa', s_scrap2: 'Ahora el taxi junto a la estación', s_scrap3: 'Lleva el taxi a la prensa', d_scrap: 'Ines comparte sus patatas contigo sobre el capó de algo muy plano. Es tu mejor noche en un año.', r_scrap: 'RADIO: Hoy se oyen vítores en los cafés. Sin motivo. Solo vítores.',
+    j_hours: 'Horas de visita', b_hours: 'La Vigilia cuida de esta parroquia, ya que nadie más lo hace. Cinco personas necesitan un médico, y tenemos una ambulancia sin conductor. Tú hacías esto, ¿verdad?', s_hours0: 'Sube a la ambulancia', s_hours1: 'Llega a los cinco pacientes. No hagas daño a nadie', s_hours2: 'Llévalos al salón', d_hours: 'Los cinco viven. Te quedas en la cabina hasta que dejan de temblarte las manos. Les dices que la otra vez fue el tráfico.', r_hours: 'RADIO: ¡Cinco de cinco! ¿Quién tenía cinco de cinco? Ejem. El tiempo.',
+    j_even: 'A la par', b_even: 'Esta noche vienen a quitarnos el mercado. Quédate allí cincuenta segundos y que no lo consigan. Hay una pistola junto al teléfono.', s_even0: 'Defiende el mercado', s_even1: 'Despista a la policía', d_even: 'El mercado aguanta. Alguien ha escrito números con tiza en la pared y ha tachado casi todos.', r_even: 'RADIO: Por poco en el mercado. Por menos de lo que decían los números.',
+    j_heat: 'Empate', b_heat: 'Una carrera. Recreativos, torre, estación, parque, muelle. Los demás ya han salido. Ganes o pierdas, pagamos. Solo queremos ver cómo lo haces.', s_heat0: 'Sube al Kestrel', s_heat1: 'Pasa por las cinco esquinas, en orden', d_heat: 'Hay una multitud en el muelle, a estas horas. Cada uno lleva un papelito amarillo.', r_heat: 'RADIO: Rompan sus papeles o cóbrenlos, oyentes. Los de la biblioteca, digo.',
+    j_slips: 'Leer los papeles', b_slips: 'En el suelo, junto al teléfono, un papel amarillo. RUSK, 9 a 1, y una fecha: hoy. Un hombre con un buen abrigo los recoge en los recreativos.', s_slips0: 'Ve a los recreativos', s_slips1: 'Sigue al hombre del traje. No demasiado cerca', s_slips2: 'Te han visto. Despista a la policía', d_slips: 'Una sala llena de teléfonos y una pizarra tan ancha como la pared. Cada atraco, cada incendio, cada pelea de bandas en Vantry: escritos antes de que ocurran. Tu nombre está arriba del todo.', r_slips: 'RADIO: Hola, Ada.',
+    j_fixed: 'Amañado', b_fixed: 'Así que la guerra es una temporada, y las bandas no lo saben. Estropeemos los resultados. Una furgoneta, dos entregas, dos bandas que nunca deben hablar entre sí.', s_fixed0: 'Sube a la furgoneta', s_fixed1: 'Primera entrega: los muelles', s_fixed2: 'Segunda entrega: la torre', s_fixed3: 'Han hablado. Ábrete paso', d_fixed: 'En la gran pizarra una mano borra un número, escribe otro y lo vuelve a borrar.', r_fixed: 'RADIO: Nos llegan noticias de ... no. No puede ser. No nos llega ninguna noticia.',
+    j_late: 'Tarde', b_late: 'Ines ha leído los libros viejos. "Hay una entrada con tu nombre, de antes. Un hombre en el muelle, una ambulancia y un precio por cada minuto. Hazlo otra vez. Demuéstrame que no se podía."', s_late0: 'Sube a la ambulancia', s_late1: 'Repite el viejo aviso hasta el muelle, contra el viejo reloj', s_late2: 'Vuelve al teléfono', d_late: 'Te pagaron por ir despacio. Creías que era cosa del seguro. Apostaban a si viviría, y era su hermano. Ines cuelga el teléfono, con mucho cuidado.', r_late: 'RADIO: Esta noche, sin comentarios.',
+    j_closing: 'Precios de cierre', b_closing: 'La mayor apuesta de la pizarra es que mueres en la Noche de Cierre. Quien aún te aprecie vendrá contigo. Entra en la Bolsa y llévate el libro.', s_closing0: 'Entra en la Bolsa por la fuerza', s_closing1: 'Escapa con el libro', d_closing: 'El libro pesa. Toda la ciudad está dentro: quién pagó, quién cayó y cuánto valió.', r_closing: 'RADIO: Es la última semana de la temporada. Hagan sus ... quédense en casa.',
+    j_night: 'Noche de Cierre', b_night: 'No llama nadie. Marcas tú el número. "Soy Ada. Esta noche voy a cruzar esta ciudad, y podéis mirar todos."', s_night0: 'Cruza la ciudad hasta el salón', s_night1: 'Ahora a la torre. Esta noche han salido todos', s_night2: 'Suenan tres teléfonos. Contesta uno, a pie: el muelle, la Bolsa o el primer teléfono', d_night: 'Por primera vez esta noche, nadie dispara.', r_night: 'RADIO: ...',
+    e_settle: 'CUENTAS SALDADAS', t_settle: 'En el muelle echas el coche al agua, con tu abrigo al volante. Quienes apostaron por tu muerte vienen a cobrar, todos a la vez, y por la mañana a la Bolsa no le queda nada. Te vas sin dinero y sin nombre. Nunca encontraron a la conductora.', e_house: 'LA BANCA', t_house: 'La silla tras los teléfonos sigue caliente. Te sientas. La pizarra necesita un nombre nuevo arriba, así que miras a la calle hasta ver a alguien con prisa. Entonces coges un teléfono y marcas. "Hay una berlina a tu lado con la llave puesta."', e_void: 'APUESTAS ANULADAS', t_void: 'Lees el libro por la radio, página tras página, y cuando llegas a tu nombre lo lees también. Todas las facciones de Vantry salen a buscarte. La cuenta de lo que vales baja hasta cero.', ines: 'Un cochecito bajo para a tu lado y se abre una puerta. "Sube", dice Ines. "Sigo enfadada. Sube."', noInes: 'Esperas un coche que no llega, y luego echas a andar.', wasLate: 'Has ido lenta en el viejo aviso, incluso ahora. Sigues sin saber si se podía.', wasQuick: 'Has llegado a tiempo al viejo aviso. Siempre se pudo.',
+  },
+  fr: {
+    title: 'The Long Odds', goal: 'Ada Rusk conduisait une ambulance, jusqu’à la nuit où elle est arrivée trop tard. Maintenant, les cabines de Vantry sonnent pour elle.', adult: 'Pour adultes : violence et sang.',
+    fresh: '{N} commence une nouvelle histoire', resume: 'Appuyez sur {Space} pour continuer', cardKey: '{Space} pour continuer', kWalk: 'Marcher, ou conduire et tourner', kDoor: 'Monter en voiture ou en descendre, ou décrocher', kShoot: 'Tirer à pied ; frein à main en voiture', kFire: 'Tirer depuis la voiture', kSwap: 'Arme suivante', kMouse: 'Viser et tirer, à pied',
+    dead: 'MORTE', held: 'ARRÊTÉE', settled: 'Les paris sur vous sont réglés.', odds: '{n} contre 1', tipDoor: '{E} pour monter', tipPhone: '{E} pour décrocher', ringing: 'Un téléphone sonne. Suivez la flèche.', stands: 'Santé {hp}. Argent {n}. Recherchée {w} sur 6. {todo}',
+    pistol: 'Pistolet', scatter: 'Fusil de chasse', rattler: 'Crécelle', bare: 'Sans arme', health: 'Bandages', armour: 'Gilet', runabout: 'Citadine Pip', saloon: 'Berline Marlow', taxi: 'Taxi de Vantry', racer: 'Kestrel', van: 'Fourgon Hobb', ambulance: 'Ambulance', lorry: 'Camion Dray', police: 'Voiture de police', wantedNow: 'Recherchée : {n} sur 6', sprayed: 'Peinture neuve. Personne ne connaît cette voiture.', crushed: 'Broyée. Cette voiture n’a jamais existé.', stops: { one: 'Encore 1', other: 'Encore {n}' }, respect: 'Respect',
+    exchange: 'Numéro inconnu', nobody: 'Un bout de papier jaune déchiré', ada: 'Ada', local: 'La Section', halcyon: 'Halcyon Mutuelle', magpies: 'Les Pies', vigil: 'La Veille',
+    failed: 'TRAVAIL PERDU', f_down: 'Vous êtes tombée.', f_wreck: 'La voiture est bonne pour la casse.', f_dead: 'Quelqu’un est mort. Ce n’était pas prévu.', f_time: 'Trop tard.', f_left: 'Vous avez quitté votre poste.', f_lost: 'Vous l’avez perdu.', f_seen: 'Il vous a vue.', done: 'TRAVAIL FAIT',
+    j_wrong: 'Faux numéro', b_wrong: 'Il y a une berline à côté de vous, la clé dessus. Le quai est, cent secondes. Personne n’a encore réussi.', s_wrong0: 'Montez dans la berline', s_wrong1: 'Roulez jusqu’au quai est', d_wrong: 'Un silence sur la ligne et, quelque part derrière, des gens qui râlent. « Bon. C’est gênant. »', r_wrong: 'RADIO : Et une arrivée surprise à l’est ce soir, chers auditeurs. Personne ne misait sur elle.',
+    j_hands: 'À main levée', b_hands: 'Nous sommes dockers. Nous votons tout. Ce soir, nous avons voté de casser notre propre grève, pour l’assurance. Menez le camion au marché et revenez. Ne blessez personne : ce sont nos cousins.', s_hands0: 'Montez dans le camion', s_hands1: 'Menez le camion au marché. Ne blessez personne', s_hands2: 'Ramenez le camion aux docks', d_hands: 'Onze mains se lèvent pour vous garder. Une reste baissée. Rien de personnel, dit-il.', r_hands: 'RADIO : La Section, d’une courte tête. Dans un instant, ce braquage rue du Moulin.',
+    j_act: 'Force majeure', b_act: 'Halcyon Mutuelle assure cette ville, qui a trop de chance ces temps-ci. Il nous faut trois accidents. Bruyants. Un mort, en revanche, nous coûterait de l’argent.', s_act0: 'Percutez fort trois fois. Personne ne doit mourir', s_act1: 'Semez la police', s_act2: 'Signez les papiers à la tour', d_act: 'Trois formulaires, déjà remplis. Les heures datent d’avant les accidents.', r_act: 'RADIO : La police se rend sur un braquage rue du Moulin. ... D’un instant à l’autre. ... Voilà.',
+    j_scrap: 'À la casse', b_scrap: 'Ici Ines. Je tiens les comptes des Pies : vingt-huit ans et jamais un reçu perdu. Deux voitures doivent cesser d’exister. D’abord la Kestrel près de la salle de jeux.', s_scrap0: 'Prenez la Kestrel près de la salle de jeux', s_scrap1: 'Amenez-la au broyeur', s_scrap2: 'Maintenant le taxi près de la gare', s_scrap3: 'Amenez le taxi au broyeur', d_scrap: 'Ines partage ses frites avec vous sur le capot de quelque chose de très plat. Votre meilleure soirée depuis un an.', r_scrap: 'RADIO : On applaudit dans les cafés ce soir. Sans raison. On applaudit, c’est tout.',
+    j_hours: 'Heures de visite', b_hours: 'La Veille s’occupe de cette paroisse, puisque plus personne ne le fait. Cinq personnes ont besoin d’un médecin, et nous avons une ambulance sans chauffeur. C’était votre métier, non ?', s_hours0: 'Montez dans l’ambulance', s_hours1: 'Rejoignez les cinq patients. Ne blessez personne', s_hours2: 'Amenez-les à la salle', d_hours: 'Tous les cinq vivent. Vous restez dans la cabine jusqu’à ce que vos mains cessent de trembler. L’autre fois, leur dites-vous, c’était la circulation.', r_hours: 'RADIO : Cinq sur cinq ! Qui avait cinq sur cinq ? Hum. La météo.',
+    j_even: 'À égalité', b_even: 'Ils viennent nous prendre le marché ce soir. Restez-y cinquante secondes et empêchez-les. Il y a un pistolet près du téléphone.', s_even0: 'Tenez le marché', s_even1: 'Semez la police', d_even: 'Le marché a tenu. Quelqu’un a écrit des chiffres à la craie sur le mur, et les a presque tous rayés.', r_even: 'RADIO : C’était serré au marché. Plus serré que les chiffres ne le disaient.',
+    j_heat: 'Coude à coude', b_heat: 'Une course. Salle de jeux, tour, gare, parc, quai. Les autres sont partis. Gagnez ou perdez, nous payons. Nous voulons seulement voir comment vous faites.', s_heat0: 'Montez dans la Kestrel', s_heat1: 'Passez par les cinq carrefours, dans l’ordre', d_heat: 'Il y a foule sur le quai, à cette heure. Chacun tient un petit papier jaune.', r_heat: 'RADIO : Déchirez vos papiers ou encaissez-les, chers auditeurs. Ceux de la bibliothèque, bien sûr.',
+    j_slips: 'Lire les papiers', b_slips: 'Par terre, près du téléphone, un papier jaune. RUSK, 9 contre 1, et une date : ce soir. Un homme au beau manteau les ramasse à la salle de jeux.', s_slips0: 'Allez à la salle de jeux', s_slips1: 'Suivez l’homme en costume. Pas de trop près', s_slips2: 'On vous a vue. Semez la police', d_slips: 'Une pièce pleine de téléphones et un tableau large comme le mur. Chaque braquage, chaque incendie, chaque bagarre de Vantry : écrits avant d’arriver. Votre nom est tout en haut.', r_slips: 'RADIO : Bonsoir, Ada.',
+    j_fixed: 'Truqué', b_fixed: 'La guerre est donc une saison, et les gangs l’ignorent. Gâchons les résultats. Un fourgon, deux livraisons, deux gangs qui ne doivent jamais se parler.', s_fixed0: 'Montez dans le fourgon', s_fixed1: 'Première livraison : les docks', s_fixed2: 'Seconde livraison : la tour', s_fixed3: 'Ils se sont parlé. Frayez-vous un chemin', d_fixed: 'Sur le grand tableau, une main efface un chiffre, en écrit un autre, l’efface encore.', r_fixed: 'RADIO : On nous signale ... non. C’est impossible. On ne nous signale rien du tout.',
+    j_late: 'En retard', b_late: 'Ines a lu les vieux registres. « Il y a une ligne à votre nom, d’avant. Un homme sur le quai, une ambulance, et un prix pour chaque minute. Refaites-le. Montrez-moi que c’était impossible. »', s_late0: 'Montez dans l’ambulance', s_late1: 'Refaites l’ancien appel jusqu’au quai, contre l’ancienne montre', s_late2: 'Retournez au téléphone', d_late: 'On vous a payée pour traîner. Vous pensiez à une affaire d’assurance. Ils pariaient sur sa survie, et c’était son frère. Ines raccroche, très doucement.', r_late: 'RADIO : Pas de commentaire ce soir.',
+    j_closing: 'Cours de clôture', b_closing: 'Le plus gros pari du tableau, c’est que vous mourrez la Nuit de clôture. Ceux qui vous estiment encore viendront. Forcez la Bourse et prenez le registre.', s_closing0: 'Forcez l’entrée de la Bourse', s_closing1: 'Fuyez avec le registre', d_closing: 'Le registre est lourd. Toute la ville est dedans : qui a payé, qui est tombé, et pour combien.', r_closing: 'RADIO : Dernière semaine de la saison. Faites vos ... restez chez vous.',
+    j_night: 'Nuit de clôture', b_night: 'Personne n’appelle. C’est vous qui composez le numéro. « C’est Ada. Ce soir je traverse cette ville, et vous pouvez tous regarder. »', s_night0: 'Traversez la ville jusqu’à la salle', s_night1: 'Maintenant la tour. Tout le monde est dehors ce soir', s_night2: 'Trois téléphones sonnent. Décrochez-en un, à pied : le quai, la Bourse ou le premier téléphone', d_night: 'Pour la première fois ce soir, personne ne tire.', r_night: 'RADIO : ...',
+    e_settle: 'TOUT EST RÉGLÉ', t_settle: 'Au quai, vous jetez la voiture à l’eau, votre manteau au volant. Ceux qui ont parié sur votre mort viennent toucher leur dû, tous à la fois, et au matin la Bourse n’a plus rien. Vous partez sans argent et sans nom. On n’a jamais retrouvé la conductrice.', e_house: 'LA BANQUE', t_house: 'La chaise derrière les téléphones est encore chaude. Vous vous asseyez. Il faut un nouveau nom en haut du tableau, alors vous regardez la rue jusqu’à voir quelqu’un de pressé. Puis vous décrochez et composez. « Il y a une berline à côté de vous, la clé dessus. »', e_void: 'PARIS ANNULÉS', t_void: 'Vous lisez le registre à la radio, page après page, et quand vient votre propre nom, vous le lisez aussi. Toutes les factions de Vantry vous cherchent. Le compte de ce que vous valez descend jusqu’à zéro.', ines: 'Une petite voiture basse s’arrête et une portière s’ouvre. « Montez », dit Ines. « Je suis toujours fâchée. Montez. »', noInes: 'Vous attendez une voiture qui ne vient pas, puis vous vous mettez à marcher.', wasLate: 'Vous avez été lente sur l’ancien appel, même cette fois. Vous ne savez toujours pas si c’était possible.', wasQuick: 'Vous avez fait l’ancien appel à temps. Cela avait toujours été possible.',
+  },
+  de: {
+    title: 'The Long Odds', goal: 'Ada Rusk fuhr einen Krankenwagen, bis zu der Nacht, in der sie zu spät kam. Jetzt klingeln die Münztelefone von Vantry für sie.', adult: 'Für Erwachsene: Gewalt und Blut.',
+    fresh: '{N} beginnt eine neue Geschichte', resume: 'Mit {Space} geht es weiter', cardKey: 'Weiter mit {Space}', kWalk: 'Gehen, oder fahren und lenken', kDoor: 'Ein- oder aussteigen, oder abheben', kShoot: 'Zu Fuß schießen; im Auto Handbremse', kFire: 'Aus dem Auto schießen', kSwap: 'Nächste Waffe', kMouse: 'Zielen und schießen, zu Fuß',
+    dead: 'TOT', held: 'VERHAFTET', settled: 'Die Wetten auf dich sind ausgezahlt.', odds: '{n} zu 1', tipDoor: '{E} zum Einsteigen', tipPhone: '{E} zum Abheben', ringing: 'Ein Telefon klingelt. Folge dem Pfeil.', stands: 'Gesundheit {hp}. Geld {n}. Gesucht {w} von 6. {todo}',
+    pistol: 'Pistole', scatter: 'Schrotflinte', rattler: 'Ratsche', bare: 'Keine Waffe', health: 'Verband', armour: 'Weste', runabout: 'Pip Kleinwagen', saloon: 'Marlow Limousine', taxi: 'Vantry-Taxi', racer: 'Kestrel', van: 'Hobb Transporter', ambulance: 'Krankenwagen', lorry: 'Dray Laster', police: 'Streifenwagen', wantedNow: 'Gesucht: {n} von 6', sprayed: 'Neuer Lack. Niemand kennt diesen Wagen.', crushed: 'Gepresst. Diesen Wagen gab es nie.', stops: { one: 'Noch 1', other: 'Noch {n}' }, respect: 'Respekt',
+    exchange: 'Unbekannter Anrufer', nobody: 'Ein zerrissener gelber Zettel', ada: 'Ada', local: 'Die Ortsgruppe', halcyon: 'Halcyon Versicherung', magpies: 'Die Elstern', vigil: 'Die Wache',
+    failed: 'AUFTRAG VERLOREN', f_down: 'Du bist zu Boden gegangen.', f_wreck: 'Der Wagen ist Schrott.', f_dead: 'Jemand ist gestorben. So war das nicht abgemacht.', f_time: 'Zu spät.', f_left: 'Du hast deinen Posten verlassen.', f_lost: 'Du hast ihn verloren.', f_seen: 'Er hat dich gesehen.', done: 'AUFTRAG ERLEDIGT',
+    j_wrong: 'Falsch verbunden', b_wrong: 'Neben dir steht eine Limousine, der Schlüssel steckt. Der Ostkai, hundert Sekunden. Geschafft hat es noch niemand.', s_wrong0: 'Steig in die Limousine', s_wrong1: 'Fahr zum Ostkai', d_wrong: 'Eine Pause in der Leitung, und irgendwo dahinter stöhnen Leute auf. „Nun. Das ist unangenehm.“', r_wrong: 'RADIO: Und ein überraschender Zieleinlauf im Osten heute Nacht, liebe Hörer. Eine echte Außenseiterin.',
+    j_hands: 'Handzeichen', b_hands: 'Wir sind Hafenarbeiter. Wir stimmen über alles ab. Heute dafür, unseren eigenen Streik zu brechen, wegen der Versicherung. Bring den Laster zum Markt und zurück. Tu keinem weh: Das sind unsere Vettern.', s_hands0: 'Steig in den Laster', s_hands1: 'Bring den Laster zum Markt. Tu keinem weh', s_hands2: 'Bring den Laster zurück zum Hafen', d_hands: 'Elf Hände gehen hoch, um dich zu behalten. Eine bleibt unten. Nichts Persönliches, sagt er.', r_hands: 'RADIO: Die Ortsgruppe, um eine Nasenlänge. Gleich mehr zu dem Überfall in der Mühlstraße.',
+    j_act: 'Höhere Gewalt', b_act: 'Die Halcyon versichert diese Stadt, und die hat in letzter Zeit zu viel Glück. Wir brauchen drei Unfälle. Laute. Ein Toter dagegen würde uns Geld kosten.', s_act0: 'Bau drei harte Unfälle. Niemand darf sterben', s_act1: 'Häng die Polizei ab', s_act2: 'Unterschreib die Papiere am Turm', d_act: 'Drei Formulare, schon ausgefüllt. Die Uhrzeiten liegen vor den Unfällen.', r_act: 'RADIO: Die Polizei ist unterwegs zu einem Überfall in der Mühlstraße. ... Jeden Moment. ... Da ist er.',
+    j_scrap: 'Schrottwert', b_scrap: 'Ines hier. Ich mache die Bücher der Elstern: achtundzwanzig, und noch nie einen Beleg verloren. Zwei Autos müssen aufhören zu existieren. Zuerst der Kestrel an der Spielhalle.', s_scrap0: 'Hol den Kestrel an der Spielhalle', s_scrap1: 'Bring ihn zur Presse', s_scrap2: 'Jetzt das Taxi am Bahnhof', s_scrap3: 'Bring das Taxi zur Presse', d_scrap: 'Ines teilt ihre Pommes mit dir auf der Haube von etwas sehr Flachem. Es ist dein bester Abend seit einem Jahr.', r_scrap: 'RADIO: In den Cafés wird heute gejubelt. Kein Anlass. Nur Jubel.',
+    j_hours: 'Besuchszeit', b_hours: 'Die Wache kümmert sich um diese Gemeinde, seit es sonst keiner mehr tut. Fünf Leute brauchen einen Arzt, und wir haben einen Krankenwagen ohne Fahrer. Das war doch dein Beruf, oder?', s_hours0: 'Steig in den Krankenwagen', s_hours1: 'Erreiche alle fünf Kranken. Tu keinem weh', s_hours2: 'Bring sie zum Saal', d_hours: 'Alle fünf leben. Du bleibst in der Kabine sitzen, bis deine Hände nicht mehr zittern. Damals, sagst du ihnen, war es der Verkehr.', r_hours: 'RADIO: Fünf von fünf! Wer hatte fünf von fünf? Ähem. Das Wetter.',
+    j_even: 'Eins zu eins', b_even: 'Heute Nacht wollen sie uns den Markt nehmen. Bleib fünfzig Sekunden dort und verhindere es. Neben dem Telefon liegt eine Pistole.', s_even0: 'Halte den Markt', s_even1: 'Häng die Polizei ab', d_even: 'Der Markt ist gehalten. Jemand hat Zahlen an die Wand gekreidet und fast alle durchgestrichen.', r_even: 'RADIO: Knappe Sache am Markt. Knapper, als die Zahlen sagten.',
+    j_heat: 'Totes Rennen', b_heat: 'Ein Rennen. Spielhalle, Turm, Bahnhof, Park, Kai. Die anderen sind schon los. Ob du gewinnst oder verlierst, wir zahlen. Wir wollen nur sehen, wie du es machst.', s_heat0: 'Steig in den Kestrel', s_heat1: 'Durch alle fünf Ecken, der Reihe nach', d_heat: 'Am Kai steht eine Menschenmenge, um diese Zeit. Jeder hält einen kleinen gelben Zettel.', r_heat: 'RADIO: Zerreißt eure Zettel oder löst sie ein, liebe Hörer. Die von der Bücherei, meine ich.',
+    j_slips: 'Die Zettel lesen', b_slips: 'Neben dem Telefon liegt ein gelber Zettel. RUSK, 9 zu 1, und ein Datum: heute. Ein Mann im guten Mantel sammelt sie an der Spielhalle ein.', s_slips0: 'Geh zur Spielhalle', s_slips1: 'Folge dem Mann im Anzug. Nicht zu dicht', s_slips2: 'Man hat dich gesehen. Häng die Polizei ab', d_slips: 'Ein Raum voller Telefone und eine Tafel, so breit wie die Wand. Jeder Überfall, jeder Brand, jeder Bandenkampf in Vantry: aufgeschrieben, bevor er geschieht. Ganz oben steht dein Name.', r_slips: 'RADIO: Hallo, Ada.',
+    j_fixed: 'Abgekartet', b_fixed: 'Der Krieg ist also eine Saison, und die Banden wissen es nicht. Dann verderben wir die Ergebnisse. Ein Transporter, zwei Lieferungen, zwei Banden, die nie miteinander reden dürfen.', s_fixed0: 'Steig in den Transporter', s_fixed1: 'Erste Lieferung: der Hafen', s_fixed2: 'Zweite Lieferung: der Turm', s_fixed3: 'Sie haben geredet. Kämpf dich frei', d_fixed: 'An der großen Tafel wischt eine Hand eine Zahl weg, schreibt eine neue, wischt sie wieder weg.', r_fixed: 'RADIO: Wir hören gerade von ... nein. Das kann nicht stimmen. Wir hören von gar nichts.',
+    j_late: 'Zu spät', b_late: 'Ines hat die alten Bücher gelesen. „Da steht ein Eintrag mit deinem Namen, von früher. Ein Mann am Kai, ein Krankenwagen und ein Preis für jede Minute. Fahr es noch einmal. Zeig mir, dass es nicht ging.“', s_late0: 'Steig in den Krankenwagen', s_late1: 'Fahr den alten Einsatz zum Kai, gegen die alte Uhr', s_late2: 'Geh zurück zum Telefon', d_late: 'Man hat dich fürs Trödeln bezahlt. Du dachtest, es ginge um die Versicherung. Sie wetteten, ob er überlebt, und er war ihr Bruder. Ines legt auf, ganz behutsam.', r_late: 'RADIO: Heute kein Kommentar.',
+    j_closing: 'Schlusskurse', b_closing: 'Die größte Wette an der Tafel ist, dass du in der Schlussnacht stirbst. Wer noch etwas von dir hält, kommt mit. Brich in die Börse ein und hol das Buch.', s_closing0: 'Kämpf dich in die Börse', s_closing1: 'Entkomm mit dem Buch', d_closing: 'Das Buch ist schwer. Die ganze Stadt steht darin: wer gezahlt hat, wer gefallen ist und was es wert war.', r_closing: 'RADIO: Die letzte Woche der Saison. Macht eure ... bleibt zu Hause.',
+    j_night: 'Schlussnacht', b_night: 'Niemand ruft an. Du wählst selbst. „Hier ist Ada. Heute Nacht fahre ich durch diese Stadt, und ihr dürft alle zusehen.“', s_night0: 'Fahr quer durch die Stadt zum Saal', s_night1: 'Jetzt zum Turm. Heute sind alle draußen', s_night2: 'Drei Telefone klingeln. Heb eines ab, zu Fuß: Kai, Börse oder das erste Telefon', d_night: 'Zum ersten Mal heute Nacht schießt niemand.', r_night: 'RADIO: ...',
+    e_settle: 'ABGERECHNET', t_settle: 'Am Kai fährst du den Wagen ins Wasser, dein Mantel sitzt am Steuer. Wer auf deinen Tod gewettet hat, will sein Geld, alle auf einmal, und am Morgen hat die Börse nichts mehr. Du gehst ohne Geld und ohne Namen. Die Fahrerin wurde nie gefunden.', e_house: 'DIE BANK', t_house: 'Der Stuhl hinter den Telefonen ist noch warm. Du setzt dich. Die Tafel braucht oben einen neuen Namen, also siehst du auf die Straße, bis jemand es eilig hat. Dann hebst du ab und wählst. „Neben dir steht eine Limousine, der Schlüssel steckt.“', e_void: 'NICHTS GILT MEHR', t_void: 'Du liest das Buch im Radio vor, Seite für Seite, und als dein eigener Name kommt, liest du ihn auch. Alle Gruppen in Vantry suchen dich. Die Zahl, die du wert bist, läuft herunter bis auf null.', ines: 'Ein flacher kleiner Wagen hält, eine Tür geht auf. „Steig ein“, sagt Ines. „Ich bin noch wütend. Steig ein.“', noInes: 'Du wartest auf einen Wagen, der nicht kommt, und dann gehst du los.', wasLate: 'Du warst langsam beim alten Einsatz, selbst jetzt. Du weißt immer noch nicht, ob es zu schaffen war.', wasQuick: 'Du hast den alten Einsatz rechtzeitig geschafft. Es war immer zu schaffen.',
+  },
+};
+// The words every one of these games shares, by language. A game's own words.js wins where both have one.
+const SHARED_WORDS = {
+  en: {
+    language: 'English', auto: 'Automatic', begin: 'Press {Space} to begin', paused: 'PAUSED', resumeKey: 'Press {Esc} to resume', leave: 'Press {Q} to go back to Game Vibes', again: 'Press {Space} to play again', newBest: 'New best!', best: 'BEST',
+    controls: 'CONTROLS', arrows: 'Arrows / WASD', mouse: 'Mouse', space: 'Space / Enter', kPause: 'Pause, resume, back to all games', kMute: 'Sound on or off', kOptions: 'Options, when paused or on the title', kInfo: 'Read out where things stand', close: 'Press any key to close',
+    options: 'OPTIONS', optionsKey: 'Options {O}', optLanguage: 'Language', optMotion: 'Movement', motionAuto: 'As the system says', motionLess: 'Less', motionFull: 'Full', optGlow: 'Glow', optSound: 'Sound', on: 'On', off: 'Off', optLog: 'Log', showLog: 'Show', saveLog: 'Save as a file', logSays: 'What happened lately. It stays on this computer unless you share it.', back: 'Press {Esc} to go back',
+    broken: 'Something went wrong. Your game is saved: the log in the options says more.', lostGraphics: 'The graphics stopped for a moment', no3d: 'NO 3D', no3dSays: 'This game needs WebGL, and the browser could not start it on this computer.',
+  },
+  pt: {
+    language: 'Português', auto: 'Automático', begin: 'Pressione {Space} para começar', paused: 'PAUSA', resumeKey: 'Pressione {Esc} para continuar', leave: 'Pressione {Q} para voltar ao Game Vibes', again: 'Pressione {Space} para jogar de novo', newBest: 'Novo recorde!', best: 'RECORDE',
+    controls: 'CONTROLES', arrows: 'Setas / WASD', mouse: 'Mouse', space: 'Espaço / Enter', kPause: 'Pausar, continuar, voltar à lista de jogos', kMute: 'Ligar ou desligar o som', kOptions: 'Opções, na pausa ou no início', kInfo: 'Ler em voz alta a situação do jogo', close: 'Pressione qualquer tecla para fechar',
+    options: 'OPÇÕES', optionsKey: 'Opções {O}', optLanguage: 'Idioma', optMotion: 'Movimento', motionAuto: 'Como no sistema', motionLess: 'Menos', motionFull: 'Completo', optGlow: 'Brilho', optSound: 'Som', on: 'Ligado', off: 'Desligado', optLog: 'Registro', showLog: 'Mostrar', saveLog: 'Salvar em arquivo', logSays: 'O que aconteceu há pouco. Fica neste computador, a menos que você compartilhe.', back: 'Pressione {Esc} para voltar',
+    broken: 'Algo deu errado. Seu jogo está salvo: o registro nas opções diz mais.', lostGraphics: 'Os gráficos pararam por um momento', no3d: 'SEM 3D', no3dSays: 'Este jogo precisa de WebGL, e o navegador não conseguiu iniciá-lo neste computador.',
+  },
+  es: {
+    language: 'Español', auto: 'Automático', begin: 'Pulsa {Space} para empezar', paused: 'PAUSA', resumeKey: 'Pulsa {Esc} para seguir', leave: 'Pulsa {Q} para volver a Game Vibes', again: 'Pulsa {Space} para jugar otra vez', newBest: '¡Nuevo récord!', best: 'RÉCORD',
+    controls: 'CONTROLES', arrows: 'Flechas / WASD', mouse: 'Ratón', space: 'Espacio / Intro', kPause: 'Pausar, seguir, volver a la lista de juegos', kMute: 'Activar o quitar el sonido', kOptions: 'Opciones, en la pausa o al inicio', kInfo: 'Leer en voz alta cómo va el juego', close: 'Pulsa cualquier tecla para cerrar',
+    options: 'OPCIONES', optionsKey: 'Opciones {O}', optLanguage: 'Idioma', optMotion: 'Movimiento', motionAuto: 'Como el sistema', motionLess: 'Menos', motionFull: 'Completo', optGlow: 'Resplandor', optSound: 'Sonido', on: 'Sí', off: 'No', optLog: 'Registro', showLog: 'Mostrar', saveLog: 'Guardar en un archivo', logSays: 'Lo que ha pasado hace poco. Se queda en este ordenador salvo que lo compartas.', back: 'Pulsa {Esc} para volver',
+    broken: 'Algo ha fallado. Tu partida está guardada: el registro, en las opciones, dice más.', lostGraphics: 'Los gráficos se han parado un momento', no3d: 'SIN 3D', no3dSays: 'Este juego necesita WebGL y el navegador no ha podido iniciarlo en este ordenador.',
+  },
+  fr: {
+    language: 'Français', auto: 'Automatique', begin: 'Appuyez sur {Space} pour commencer', paused: 'PAUSE', resumeKey: 'Appuyez sur {Esc} pour reprendre', leave: 'Appuyez sur {Q} pour revenir à Game Vibes', again: 'Appuyez sur {Space} pour rejouer', newBest: 'Nouveau record !', best: 'RECORD',
+    controls: 'COMMANDES', arrows: 'Flèches / WASD', mouse: 'Souris', space: 'Espace / Entrée', kPause: 'Pause, reprise, retour à la liste des jeux', kMute: 'Activer ou couper le son', kOptions: 'Options, en pause ou à l’accueil', kInfo: 'Lire à voix haute où en est la partie', close: 'Appuyez sur une touche pour fermer',
+    options: 'OPTIONS', optionsKey: 'Options {O}', optLanguage: 'Langue', optMotion: 'Mouvement', motionAuto: 'Comme le système', motionLess: 'Réduit', motionFull: 'Complet', optGlow: 'Halo', optSound: 'Son', on: 'Oui', off: 'Non', optLog: 'Journal', showLog: 'Afficher', saveLog: 'Enregistrer dans un fichier', logSays: 'Ce qui s’est passé récemment. Il reste sur cet ordinateur, sauf si vous le partagez.', back: 'Appuyez sur {Esc} pour revenir',
+    broken: 'Un problème est survenu. Votre partie est sauvegardée : le journal, dans les options, en dit plus.', lostGraphics: 'L’affichage s’est arrêté un instant', no3d: 'PAS DE 3D', no3dSays: 'Ce jeu a besoin de WebGL, que le navigateur n’a pas pu démarrer sur cet ordinateur.',
+  },
+  de: {
+    language: 'Deutsch', auto: 'Automatisch', begin: '{Space} drücken, um zu beginnen', paused: 'PAUSE', resumeKey: 'Weiter mit {Esc}', leave: 'Mit {Q} zurück zu Game Vibes', again: 'Mit {Space} noch einmal spielen', newBest: 'Neuer Rekord!', best: 'REKORD',
+    controls: 'STEUERUNG', arrows: 'Pfeile / WASD', mouse: 'Maus', space: 'Leertaste / Enter', kPause: 'Pause, weiter, zurück zur Spieleliste', kMute: 'Ton an oder aus', kOptions: 'Optionen, in der Pause oder am Anfang', kInfo: 'Den Spielstand vorlesen', close: 'Zum Schließen eine Taste drücken',
+    options: 'OPTIONEN', optionsKey: 'Optionen {O}', optLanguage: 'Sprache', optMotion: 'Bewegung', motionAuto: 'Wie im System', motionLess: 'Weniger', motionFull: 'Voll', optGlow: 'Leuchten', optSound: 'Ton', on: 'An', off: 'Aus', optLog: 'Protokoll', showLog: 'Zeigen', saveLog: 'Als Datei speichern', logSays: 'Was zuletzt geschah. Es bleibt auf diesem Computer, solange du es nicht teilst.', back: 'Zurück mit {Esc}',
+    broken: 'Etwas ist schiefgegangen. Dein Spiel ist gespeichert: Mehr steht im Protokoll in den Optionen.', lostGraphics: 'Die Grafik hat kurz ausgesetzt', no3d: 'KEIN 3D', no3dSays: 'Dieses Spiel braucht WebGL, und der Browser konnte es auf diesem Computer nicht starten.',
+  },
+};
+for (const [lang, words] of Object.entries(SHARED_WORDS)) WORDS[lang] = { ...words, ...WORDS[lang] };
+// ---- What happened -------------------------------------------------------------------------------
+// Kept in memory, with the last part saved for the next start, so a bug report has something to go on. Nothing
+// is sent anywhere: the player can read it, and save it as a file, from the options.
+const _book = logbook(() => performance.now(), 300);
+const log = (level, event, data) => _book.add(level, event, data);
+function _keepLog() { if (!FIXED_SEED) saved.set('log', _book.lines().slice(-100)); }
+addEventListener('error', event => { log('error', event.message, { stack: event.error?.stack?.split('\n').slice(0, 4) }); _keepLog(); });
+addEventListener('unhandledrejection', event => { log('error', 'promise', { reason: String(event.reason?.stack ?? event.reason).split('\n').slice(0, 4) }); _keepLog(); });
+addEventListener('pagehide', () => _keepLog());
+// =============================================================================
+// THE FRAME, PART ONE: what the game builds on. The same in every one of these games.
+// The game may use: renderer, scene, camera, sun, fitCamera, saved,
+// FIXED_SEED, random, isHeld, wasPressed, pointer, wasClicked, pick, pickPlane, sound, noise,
+// score, best, state, shake, $. Names starting with _ are the frame's alone.
+// =============================================================================
+
+// omarchy-games-vibes-launch opens the game as index.html#palette=<the current theme as JSON>, and
+// `omarchy agent look page --theme` does the same for another theme. #seed=1 replays the same round.
+function launchParam(name) {
+  return new URLSearchParams(location.hash.slice(1)).get(name);
+}
+
+function themed(fallback) {
+  let current = {};
+  try { current = JSON.parse(launchParam('palette') ?? '{}'); } catch {}
+  const palette = { ...fallback };
+  for (const key of Object.keys(fallback)) {
+    const value = current[key];
+    if (key === 'mode' ? value === 'light' || value === 'dark' : /^#[0-9a-f]{6}$/i.test(value ?? '')) palette[key] = value;
+  }
+  return palette;
+}
+
+for (const [key, value] of Object.entries(PALETTE)) document.documentElement.style.setProperty(`--${key}`, value);
+
+// Saved data. Storage can fail or hold junk; the game must still run.
+const saved = {
+  get(key, fallback) { try { const v = JSON.parse(localStorage.getItem(`omarchy-game:${NAME}:${key}`)); return v ?? fallback; } catch { return fallback; } },
+  set(key, value) { try { localStorage.setItem(`omarchy-game:${NAME}:${key}`, JSON.stringify(value)); } catch (error) { log('warn', 'save failed', { key, error: error.name }); } },
+  remove(key) { try { localStorage.removeItem(`omarchy-game:${NAME}:${key}`); } catch {} },
+};
+
+// Seeded randomness, so #seed=1 plays the same round on every run.
+const FIXED_SEED = launchParam('seed') !== null;
+let _seed = Number(launchParam('seed') ?? Date.now()) >>> 0;
+function random() {
+  _seed = (_seed + 0x6d2b79f5) >>> 0;
+  let t = Math.imul(_seed ^ (_seed >>> 15), _seed | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+// Without WebGL nothing can draw, so say so in the window rather than show a title screen that never starts.
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+} catch (error) {
+  for (const screen of document.querySelectorAll('.screen, #hud')) screen.remove();
+  document.body.insertAdjacentHTML('beforeend', '<div class="screen show"><div><h1></h1><p></p><p class="dim"></p></div></div>');
+  const text = speaker(WORDS, pickLanguage(WORDS, navigator.languages)), box = document.querySelector('.screen > div').children; box[0].textContent = text('no3d'); box[1].textContent = text('no3dSays');
+  document.querySelector('.screen .dim').textContent = error.message;
+  addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.code === 'Escape' || event.key.toLowerCase() === 'q') history.back();
+  });
+  throw error;
+}
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(PALETTE.background);
+scene.fog = new THREE.Fog(PALETTE.background, 30, 70);
+
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 200);
+
+// Lit this way, a MeshStandardMaterial shows close to its PALETTE colour in dark and light themes alike.
+const _light = PALETTE.mode === 'light';
+scene.add(new THREE.HemisphereLight('#ffffff', PALETTE.background, _light ? 0.7 : 0.9));
+const sun = new THREE.DirectionalLight('#ffffff', _light ? 1.2 : 1.5);
+sun.position.set(6, 15, 8);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 50 });
+scene.add(sun);
+
+// Aim the camera down at a width × depth area around target, tilted from the horizontal, and back it
+// off until all four corners of the area are inside the window with a margin. Call it from resized().
+function fitCamera(width, depth, { tilt = 0.9, target = [0, 0, 0], margin = 0.9 } = {}) {
+  const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => new THREE.Vector3(target[0] + x * width / 2, target[1], target[2] + z * depth / 2));
+  const place = distance => {
+    camera.position.set(target[0], target[1] + distance * Math.sin(tilt), target[2] + distance * Math.cos(tilt));
+    camera.lookAt(...target);
+    camera.updateMatrixWorld();
+  };
+  const fits = () => corners.every(corner => {
+    if (corner.clone().applyMatrix4(camera.matrixWorldInverse).z >= 0) return false;   // behind the camera
+    const p = corner.clone().project(camera);
+    return Math.abs(p.x) <= margin && Math.abs(p.y) <= margin;
+  });
+  let near = 0.5, far = 1000;
+  for (let i = 0; i < 40; i++) {
+    const distance = (near + far) / 2;
+    place(distance);
+    if (fits()) far = distance; else near = distance;
+  }
+  place(far);
+}
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  if (typeof resized === 'function') resized();
+});
+
+// Keys. isHeld() is what is down now. wasPressed() is what went down since it was last asked: once per
+// frame for the screens, and once per simulation step inside update(), so a press is never lost or doubled.
+const keyBinding = event => {
+  const key = event.key.toLowerCase();
+  return /^[a-z/?]$/.test(key) ? key : event.code;
+};
+const _held = new Map(), _pressed = new Set(), _stepPressed = new Set();
+let _inStep = false;
+const isHeld = action => [..._held.values()].some(key => ACTIONS[action].includes(key));
+const wasPressed = action => ACTIONS[action].some(key => (_inStep ? _stepPressed : _pressed).has(key));
+addEventListener('keydown', event => {
+  if (event.ctrlKey || event.metaKey || event.altKey || (event.target.closest?.('button, select, textarea') && ['Enter', 'Space', 'Tab'].includes(event.code))) return;   // that key is for the browser, or for the button in focus
+  const key = (event.repeat && _held.get(event.code)) || keyBinding(event);
+  if (Object.values(ACTIONS).flat().includes(key)) event.preventDefault();
+  const moving = ['left', 'right', 'up', 'down'].some(action => ACTIONS[action].includes(key));
+  if (!event.repeat || (KEY_REPEAT && moving)) { _pressed.add(key); _stepPressed.add(key); }
+  _held.set(event.code, key);
+  _unlockSound();
+});
+addEventListener('click', () => _unlockSound());
+addEventListener('keyup', event => _held.delete(event.code));
+addEventListener('blur', () => _held.clear());
+
+// A gamepad presses the keys PAD gives for its buttons, and the arrows for its stick.
+let _padHeld = new Set();
+function _readPad() {
+  let pads = []; try { pads = [...navigator.getGamepads()]; } catch {}
+  const now = padKeys(pads, { 0: 'Space', 9: 'Escape', 12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight', ...PAD });
+  for (const key of now) { if (!_padHeld.has(key)) { _pressed.add(key); _stepPressed.add(key); } _held.set(`pad ${key}`, key); }
+  for (const key of _padHeld) if (!now.has(key)) _held.delete(`pad ${key}`);
+  _padHeld = now;
+}
+
+// The mouse, for games that want it. pointer.x/y run -1..1 across the window; wasClicked(button) works
+// like wasPressed (0 left, 1 middle, 2 right); pick(objects) is the nearest hit under the pointer, or null.
+const pointer = new THREE.Vector2(), _clicks = new Set(), _stepClicks = new Set(), _raycaster = new THREE.Raycaster();
+const wasClicked = (button = 0) => (_inStep ? _stepClicks : _clicks).has(button);
+renderer.domElement.addEventListener('pointermove', event => pointer.set(event.clientX / innerWidth * 2 - 1, -(event.clientY / innerHeight) * 2 + 1));
+renderer.domElement.addEventListener('pointerdown', event => { _clicks.add(event.button); _stepClicks.add(event.button); _unlockSound(); });
+renderer.domElement.addEventListener('contextmenu', event => event.preventDefault());
+document.addEventListener('mousedown', event => { if (event.target.closest('button')) event.preventDefault(); });  // a clicked button must not keep focus for Space
+function pick(objects) {
+  _raycaster.setFromCamera(pointer, camera);
+  return _raycaster.intersectObjects(objects, true)[0] ?? null;
+}
+function pickPlane(y = 0) {
+  _raycaster.setFromCamera(pointer, camera);
+  return _raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -y), new THREE.Vector3());
+}
+
+// Sound, synthesized so the game stays one file. Browsers allow it only after a key press or click.
+let _audio = null, _muted = saved.get('muted', false);
+let _limiter = null;
+function _unlockSound() {
+  try { _audio ??= new AudioContext(); _audio.resume(); } catch {}
+}
+// Everything heard goes through here, so many sounds at once never crackle.
+function speakers() {
+  if (!_limiter) { _limiter = _audio.createDynamicsCompressor(); _limiter.threshold.value = -14; _limiter.ratio.value = 8; _limiter.attack.value = 0.003; _limiter.release.value = 0.2; _limiter.connect(_audio.destination); }
+  return _limiter;
+}
+let _hiss = null;                          // one second of noise, made once
+function sound(freq = 440, seconds = 0.1, type = 'square', slideTo = freq, volume = 0.15) {
+  if (_muted || _audio?.state !== 'running') return;
+  const t = _audio.currentTime, osc = _audio.createOscillator(), gain = _audio.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(1, slideTo), t + seconds);
+  gain.gain.setValueAtTime(volume, t);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+  osc.connect(gain).connect(speakers());
+  osc.start(t);
+  osc.stop(t + seconds);
+}
+// Noise for knocks, thuds, explosions and mechanical clicks: lower `tone` sounds duller.
+function noise(seconds = 0.15, volume = 0.2, tone = 2000) {
+  if (_muted || _audio?.state !== 'running') return;
+  if (!_hiss) { _hiss = _audio.createBuffer(1, _audio.sampleRate, _audio.sampleRate); const data = _hiss.getChannelData(0); for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1; }
+  const t = _audio.currentTime;
+  const source = _audio.createBufferSource(), filter = _audio.createBiquadFilter(), gain = _audio.createGain();
+  source.buffer = _hiss; source.loop = true;
+  filter.type = 'lowpass';
+  filter.frequency.value = tone;
+  gain.gain.setValueAtTime(volume, t);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+  source.connect(filter).connect(gain).connect(speakers());
+  source.start(t, Math.random()); source.stop(t + seconds);
+}
+
+const $ = id => document.getElementById(id);
+let state = 'title', score = 0, best = saved.get('best', null), shake = 0;
+let _helpFrom = 'title';
+
+// ---- For everyone: languages, options, screen readers, and when something breaks -----------------
+const comfort = { motion: 'auto', glow: true, ...saved.get('comfort', {}) }, _still = matchMedia('(prefers-reduced-motion: reduce)');
+const calm = () => comfort.motion === 'auto' ? _still.matches : comfort.motion === 'less';
+// A browser may go on reporting the language it was first opened in; Intl follows the desktop's.
+const LANG = pickLanguage(WORDS, [saved.get('lang', null), Intl.DateTimeFormat().resolvedOptions().locale, ...navigator.languages].filter(Boolean)), say = speaker(WORDS, LANG);
+document.documentElement.lang = LANG;
+
+// Texts name keys as {Space}, and those show as keys. Other gaps are filled in as usual.
+const _KEY = /\{(Space|Esc|← →|\?|[A-Z])\}/;
+function fill(el, key, gaps) { el.replaceChildren(...say(key, gaps).split(_KEY).map((part, i) => { if (i % 2 === 0) return part; const k = document.createElement('span'); k.className = 'key'; k.textContent = part; return k; })); }
+const spoken = (key, gaps) => say(key, gaps).replace(/[{}]/g, '');
+const put_ = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
+
+// Colours for words, moved toward black or white where the theme's own would be hard to read.
+{
+  const { background: ground, foreground, accent } = PALETTE, text = readable(foreground, ground, 7), root = document.documentElement.style;
+  root.setProperty('--text', text); root.setProperty('--bright', readable(accent, ground, 4.5)); root.setProperty('--soft', readable(blend(foreground, ground, 0.35), ground, 4.5)); root.setProperty('--edge', readable(blend(foreground, ground, 0.6), ground, 3));
+  for (const name of ['red', 'orange', 'yellow', 'green']) root.setProperty(`--${name}-text`, readable(PALETTE[name], ground, 4.5));
+  const style = document.createElement('style'); style.textContent = `
+    body { color: var(--text); font-family: ui-monospace, "JetBrainsMono Nerd Font", monospace, sans-serif; } .key, .screen h1, button b { color: var(--bright); } .dim { color: var(--soft); }
+    button { color: var(--text); border-color: var(--edge); } .row, #hud, #panel { flex-wrap: wrap; } .screen { overflow: auto; } .screen > div { margin: auto; max-width: min(92vw, 1000px); box-sizing: border-box; outline: none; }
+    :focus-visible { outline: 3px solid var(--bright); outline-offset: 2px; } button.plain { background: none; border: none; padding: 4px 10px; font-size: 18px; } .away { position: fixed; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    #options .row { align-items: center; justify-content: flex-start; margin: 10px 0; } #options .row > span { width: 7.5em; text-align: right; margin-inline-end: 8px; } #log { width: min(80vw, 860px); height: 34vh; font: 13px monospace; background: var(--background); color: var(--text); pointer-events: auto; }
+    @media (max-height: 640px) { .screen > div { padding: 12px 24px; } .screen h1 { font-size: 34px; margin-bottom: 4px; } .screen p, button { font-size: 15px; } .row { margin: 5px 0 !important; } }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }`; document.head.append(style);
+  document.body.insertAdjacentHTML('beforeend', '<div id="live" class="away" aria-live="polite" aria-atomic="true"></div><div id="alert" class="away" aria-live="assertive" aria-atomic="true"></div><div id="mirror" class="away" role="group"></div><div id="options" class="screen"><div><h1 data-say="options"></h1><div id="settings"></div><p id="log-says" class="dim" data-say="logSays" hidden></p><textarea id="log" readonly hidden></textarea><p class="dim" data-say="back"></p></div></div>');
+}
+const SCREENS = ['title', 'paused', 'over', 'help', 'options'];
+for (const id of SCREENS) { const box = $(id).firstElementChild, head = box.querySelector('h1'); head.id ||= `${id}-name`; box.tabIndex = -1; box.setAttribute('role', 'dialog'); box.setAttribute('aria-labelledby', head.id); }
+$('over').firstElementChild.setAttribute('aria-describedby', 'over-detail'); $('log').setAttribute('aria-label', say('optLog')); renderer.domElement.setAttribute('aria-hidden', 'true');
+for (const el of document.querySelectorAll('[data-say]')) fill(el, el.dataset.say);
+
+// Whatever is behind a screen can't be reached while it is up, and the screen is read out as it opens.
+function _attend() {
+  for (const el of document.body.children) if (el.id && !['live', 'alert'].includes(el.id)) el.inert = SCREENS.includes(el.id) ? !el.classList.contains('show') : state !== 'playing';
+  const open = document.querySelector('.screen.show > div'); if (open) { if (!open.contains(document.activeElement)) open.focus({ preventScroll: true }); } else if (_reading) _aimed(); else document.activeElement?.blur();
+}
+
+// tell: read out when there is a pause. urge: read out at once, for the answer to a key.
+const _polite = caller(0.5), _urgent = caller(0.05), tell = text => _polite.say(text), urge = text => _urgent.say(text);
+function _announce(dt) { for (const [voice, id] of [[_polite, 'live'], [_urgent, 'alert']]) { const text = voice.next(dt); if (text) $(id).textContent = text; } }
+
+// The board again as buttons, for screen readers: name says what it is, cells what is on each spot. Arrow keys
+// move the game's own cursor, and the focus follows it once the player has gone into the board.
+let _reading = false, _spot = 0, _pressSpot = null;
+$('mirror').addEventListener('focusin', () => { _reading = true; }); $('mirror').addEventListener('focusout', event => { if (event.relatedTarget) _reading = false; });
+function mirror(name, cells, at, press) {
+  const box = $('mirror'); box.setAttribute('aria-label', name); _spot = at; _pressSpot = press;
+  while (box.children.length > cells.length) box.lastChild.remove();
+  while (box.children.length < cells.length) { const b = document.createElement('button'), i = box.children.length; b.onclick = () => _pressSpot(i); box.append(b); }
+  cells.forEach((text, i) => { const b = box.children[i]; if (b.textContent !== text) b.textContent = text; b.tabIndex = i === at ? 0 : -1; }); if (_reading && state === 'playing') _aimed();
+}
+function _aimed() { $('mirror').children[_spot]?.focus({ preventScroll: true }); }
+
+// Options, from the title, the pause screen and the end.
+let _optionsFrom = 'title';
+function _setting(name, choices, at, act) {
+  const row = document.createElement('div'), label = document.createElement('span'); row.className = 'row'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', name); label.textContent = name; row.append(label);
+  choices.forEach((text, n) => { const b = document.createElement('button'); b.textContent = text; b.onclick = () => { act(n); mark(n); }; row.append(b); });
+  const mark = on => [...row.querySelectorAll('button')].forEach((b, n) => { b.classList.toggle('on', n === on); if (on >= 0) b.setAttribute('aria-pressed', n === on); }); mark(at); $('settings').append(row);
+}
+const _comfortable = (key, value) => { comfort[key] = value; saved.set('comfort', comfort); };
+function openOptions() {
+  _optionsFrom = state; $('settings').replaceChildren(); $('log').hidden = $('log-says').hidden = true; const langs = Object.keys(SHARED_WORDS);
+  _setting(say('optLanguage'), [say('auto'), ...langs.map(l => SHARED_WORDS[l].language)], langs.indexOf(saved.get('lang', null)) + 1, n => { if (n) saved.set('lang', langs[n - 1]); else saved.remove('lang'); location.reload(); });
+  _setting(say('optMotion'), [say('motionAuto'), say('motionLess'), say('motionFull')], ['auto', 'less', 'full'].indexOf(comfort.motion), n => _comfortable('motion', ['auto', 'less', 'full'][n]));
+  if (PALETTE.mode === 'dark') _setting(say('optGlow'), [say('on'), say('off')], comfort.glow ? 0 : 1, n => _comfortable('glow', n === 0));
+  _setting(say('optSound'), [say('on'), say('off')], _muted ? 1 : 0, n => { _muted = n === 1; saved.set('muted', _muted); });
+  if (typeof gameOptions === 'function') gameOptions(_setting);
+  _setting(say('optLog'), [say('showLog'), say('saveLog')], -1, n => { const text = _report(); if (!n) { $('log').hidden = $('log-says').hidden = false; $('log').value = text; $('log').focus(); return; } const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.download = `${NAME}-log.txt`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); });
+  show('options');
+}
+function closeOptions() { show(_optionsFrom); }
+$('options').addEventListener('keydown', event => { const by = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key]; if (!by || event.target.id === 'log') return; const all = [...$('settings').querySelectorAll('button')], i = all.indexOf(document.activeElement); all[(i + by + all.length) % all.length].focus(); });
+for (const [id, act] of [['begin', () => startRound()], ['resume', () => startRound()], ['again', () => startRound()], ['go-on', () => show('playing')], ['leave', () => history.back()], ['to-options', () => openOptions()], ['to-options-too', () => openOptions()]]) if ($(id)) $(id).onclick = act;
+
+// When something breaks the player is told, once, and the game goes on if it can.
+const _before = saved.get('log', []), _faults = new Set();
+function _report() { const gl = renderer.getContext(); return [`${NAME}, ${LANG}, ${PALETTE.mode}, ${gl.getParameter(gl.RENDERER)}, ${innerWidth}×${innerHeight} at ${renderer.getPixelRatio().toFixed(2)}`, '--- last time', ..._before, '--- now', ..._book.lines()].join('\n'); }
+function _failed(error) {
+  if (_faults.has(error.message)) return; _faults.add(error.message); log('error', error.message, { stack: error.stack?.split('\n').slice(0, 4) }); _keepLog(); console.error(error);
+  if (typeof herald === 'function') herald(say('broken'), 6);
+}
+renderer.domElement.addEventListener('webglcontextlost', () => { log('warn', 'graphics lost'); if (state === 'playing') show('paused'); });
+renderer.domElement.addEventListener('webglcontextrestored', () => { log('info', 'graphics back'); renderer.shadowMap.needsUpdate = true; tell(say('lostGraphics')); });
+
+// Less sharp while the computer can't keep up. Not with a fixed seed, whose pictures are compared.
+let sharpness = 1; const _pace = pacer();
+function _sharpen(dt) { if (FIXED_SEED) return; const share = _pace(dt); if (share === sharpness) return; sharpness = share; log('info', 'sharpness', share); fitPixels(); }
+// A city made from a seed: streets on a grid, a river with bridges, blocks of buildings, parks and yards.
+// No drawing in here, so all of it can be tested. build.mjs puts this file into index.html without the word `export`.
+// The map is W by H tiles. A street is two tiles wide, one for each way, and people drive on the right.
+const W = 104, H = 88, TILE = 4;
+const WATER = 0, ROAD = 1, PAVEMENT = 2, BUILDING = 3, PARK = 4, YARD = 5;
+const WAYS = [[1, 0], [0, 1], [-1, 0], [0, -1]];              // east, south, west, north
+const dice = seed => { let s = seed >>> 0 || 1; return n => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) % n; }; };
+
+// Where the streets run: the first tile of each, from one edge to the other, with room for a block between.
+function lines(roll, size, fixed = []) {
+  const list = [2];
+  while (list.at(-1) < size - 4) {
+    const at = list.at(-1), pin = fixed.find(f => f > at), left = (pin ?? size - 4) - at;
+    list.push(at + (left <= 14 ? left : left < 22 ? left >> 1 : 9 + roll(6)));
+  }
+  return list;
+}
+
+function buildCity(seed) {
+  const roll = dice(seed), tiles = new Uint8Array(W * H).fill(PAVEMENT), RIVER = 46, BANK = RIVER + 8;
+  const xs = lines(roll, W, [RIVER, BANK]), ys = lines(roll, H), wet = xs.indexOf(RIVER);
+  // Bridges: the first and last street always cross, and about half of the others.
+  const bridges = ys.map((_, j) => j === 0 || j === ys.length - 1 || roll(2) === 0);
+  const fill = (x, y, w, h, kind) => { for (let r = y; r < y + h; r++) for (let c = x; c < x + w; c++) tiles[r * W + c] = kind; };
+  fill(0, 0, W, 1, WATER); fill(0, H - 1, W, 1, WATER); fill(0, 0, 1, H, WATER); fill(W - 1, 0, 1, H, WATER);
+  fill(RIVER + 2, 1, BANK - RIVER - 2, H - 2, WATER);
+  for (const x of xs) fill(x, 2, 2, ys.at(-1), ROAD);
+  ys.forEach((y, j) => { fill(2, y, RIVER, 2, ROAD); fill(BANK, y, xs.at(-1) + 2 - BANK, 2, ROAD); if (bridges[j]) fill(RIVER, y, BANK - RIVER, 2, ROAD); });
+  const blocks = [], buildings = [];
+  for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < ys.length - 1; j++) {
+    if (i === wet) continue;
+    const x = xs[i] + 3, y = ys[j] + 3, w = xs[i + 1] - x - 1, h = ys[j + 1] - y - 1, luck = roll(10), kind = luck === 0 ? PARK : luck === 1 ? YARD : BUILDING;
+    blocks.push({ x, y, w, h, kind, side: i < wet ? 0 : 1 });
+    if (kind !== BUILDING) { fill(x, y, w, h, kind); continue; }
+    // Houses side by side, with an alley one tile wide between some of them.
+    const cut = (x, y, w, h) => {
+      if (Math.max(w, h) > 5) { const wide = w >= h, whole = wide ? w : h, at = 2 + roll(whole - 4), gap = roll(3) === 0 && whole - at > 3 ? 1 : 0; if (wide) { cut(x, y, at, h); cut(x + at + gap, y, w - at - gap, h); } else { cut(x, y, w, at); cut(x, y + at + gap, w, h - at - gap); } return; }
+      buildings.push({ x, y, w, h, tall: 2 + roll(5) + (roll(6) === 0 ? 5 : 0), look: roll(4) }); fill(x, y, w, h, BUILDING);
+    };
+    cut(x, y, w, h);
+  }
+  return { seed, tiles, xs, ys, bridges, wet, blocks, buildings };
+}
+
+const tileAt = (city, x, z) => { const c = Math.floor(x / TILE), r = Math.floor(z / TILE); return c < 0 || r < 0 || c >= W || r >= H ? WATER : city.tiles[r * W + c]; };
+// Crossings are numbered i + j * xs.length. The middle of one, in the world:
+const crossing = (city, n) => ({ x: (city.xs[n % city.xs.length] + 1) * TILE, z: (city.ys[Math.floor(n / city.xs.length)] + 1) * TILE });
+// Whether a street leads from crossing n that way, and to which crossing: a number, or -1.
+function onward(city, n, way) {
+  const across = city.xs.length, i = n % across, j = Math.floor(n / across), [dx, dy] = WAYS[way], a = i + dx, b = j + dy;
+  if (a < 0 || b < 0 || a >= across || b >= city.ys.length || (dx && Math.min(i, a) === city.wet && !city.bridges[j])) return -1;
+  return a + b * across;
+}
+function nearestCrossing(city, x, z) {
+  const near = (list, v) => list.reduce((best, at, k) => Math.abs((at + 1) * TILE - v) < Math.abs((list[best] + 1) * TILE - v) ? k : best, 0);
+  return near(city.xs, x) + near(city.ys, z) * city.xs.length;
+}
+// The shortest way through the streets from one crossing to another, both included.
+function route(city, from, to) {
+  const far = new Map([[from, 0]]), back = new Map(), open = [from];
+  while (open.length) {
+    open.sort((a, b) => far.get(b) - far.get(a));
+    const n = open.pop();
+    if (n === to) break;
+    const p = crossing(city, n);
+    for (let way = 0; way < 4; way++) {
+      const m = onward(city, n, way);
+      if (m < 0) continue;
+      const q = crossing(city, m), d = far.get(n) + Math.abs(q.x - p.x) + Math.abs(q.z - p.z);
+      if (d < (far.get(m) ?? Infinity)) { far.set(m, d); back.set(m, n); if (!open.includes(m)) open.push(m); }
+    }
+  }
+  const path = [to];
+  while (path[0] !== from) path.unshift(back.get(path[0]));
+  return path;
+}
+// The point in the middle of the lane that leads from crossing n, `along` metres on the way there. Right-hand traffic.
+function lane(city, n, way, along) {
+  const p = crossing(city, n), [dx, dz] = WAYS[way];
+  return { x: p.x + dx * along - dz * TILE / 2, z: p.z + dz * along + dx * TILE / 2, angle: Math.atan2(dz, dx) };
+}
+// How cars move, slide, crash and break. No drawing in here. Metres, seconds and radians; angle 0 looks east, and
+// angles grow clockwise as seen from above. A car is { kind, x, z, angle, vx, vz, spin, hp, ... }.
+// build.mjs puts this file into index.html without the word `export`.
+
+// push: how hard it pulls away. top: its top speed. grip: how fast it stops sliding sideways. heavy: its weight.
+const CARS = {
+  runabout: { long: 3.8, wide: 1.8, push: 11, top: 24, grip: 7, turn: 2.6, heavy: 1, hp: 60 },
+  saloon: { long: 4.5, wide: 1.9, push: 12, top: 28, grip: 6, turn: 2.4, heavy: 1.3, hp: 80 },
+  taxi: { long: 4.5, wide: 1.9, push: 13, top: 29, grip: 6, turn: 2.5, heavy: 1.3, hp: 85 },
+  racer: { long: 4.4, wide: 2, push: 19, top: 40, grip: 6.5, turn: 2.7, heavy: 1.2, hp: 70 },
+  van: { long: 5, wide: 2.1, push: 9, top: 24, grip: 5, turn: 2.1, heavy: 2, hp: 110 },
+  ambulance: { long: 5.4, wide: 2.2, push: 13, top: 31, grip: 6, turn: 2.3, heavy: 2, hp: 120 },
+  lorry: { long: 7, wide: 2.4, push: 7, top: 20, grip: 4.5, turn: 1.6, heavy: 4, hp: 180 },
+  police: { long: 4.6, wide: 1.9, push: 16, top: 34, grip: 7, turn: 2.6, heavy: 1.4, hp: 100 },
+};
+const newCar = (kind, x, z, angle) => ({ kind, x, z, angle, vx: 0, vz: 0, spin: 0, hp: CARS[kind].hp, burning: 0, wreck: false });
+const speedOf = car => Math.hypot(car.vx, car.vz);
+// How fast it goes the way it points: negative when it goes backwards.
+const ahead = car => car.vx * Math.cos(car.angle) + car.vz * Math.sin(car.angle);
+const FUSE = 4;                       // seconds from catching fire to blowing up
+
+// One step. gas -1..1 (against the way it goes, it brakes), steer -1..1, hand: the handbrake.
+function drive(car, { gas = 0, steer = 0, hand = false }, dt) {
+  const k = CARS[car.kind], cos = Math.cos(car.angle), sin = Math.sin(car.angle);
+  let along = car.vx * cos + car.vz * sin, side = car.vz * cos - car.vx * sin;
+  const braking = gas && along && Math.sign(gas) !== Math.sign(along) && Math.abs(along) > 0.5;
+  if (!car.wreck) along += gas * (braking ? 26 : k.push * Math.max(0, 1 - Math.abs(along) / (gas > 0 ? k.top : k.top * 0.35))) * dt;
+  along *= Math.exp(-(car.wreck ? 3 : hand ? 1.6 : gas ? 0.02 : 0.5) * dt);
+  side *= Math.exp(-(hand ? k.grip * 0.22 : k.grip) * dt);
+  // It turns as it rolls: hardly at a crawl, most at town speed, and less when fast.
+  const pace = Math.abs(along), want = car.wreck ? 0 : steer * k.turn * Math.min(1, pace / 6) * (1 - 0.45 * Math.min(1, pace / k.top)) * Math.sign(along) * (hand ? 1.35 : 1);
+  car.spin += (want - car.spin) * (1 - Math.exp(-10 * dt));
+  car.vx = along * cos - side * sin; car.vz = along * sin + side * cos;
+  car.angle += car.spin * dt;
+  car.x += car.vx * dt; car.z += car.vz * dt;
+}
+
+// Three circles along a car stand for its body.
+function circles(car) {
+  const { long, wide } = CARS[car.kind], r = wide / 2, reach = long / 2 - r, cos = Math.cos(car.angle), sin = Math.sin(car.angle);
+  return [reach, 0, -reach].map(d => ({ x: car.x + cos * d, z: car.z + sin * d, r }));
+}
+// A push at a point, which also turns the car.
+function shove(car, x, z, px, pz) {
+  const { long, wide, heavy } = CARS[car.kind], turn = heavy * (long * long + wide * wide) / 12;
+  car.vx += px / heavy; car.vz += pz / heavy;
+  car.spin += ((x - car.x) * pz - (z - car.z) * px) / turn;
+}
+const paceAt = (car, x, z) => [car.vx - car.spin * (z - car.z), car.vz + car.spin * (x - car.x)];
+const easeAt = (car, x, z, nx, nz) => { const { long, wide, heavy } = CARS[car.kind], arm = (x - car.x) * nz - (z - car.z) * nx; return 1 / heavy + arm * arm / (heavy * (long * long + wide * wide) / 12); };
+
+// How far a circle is inside a tile that stops things, and which way is out: { nx, nz, deep }, or null.
+function inWall(city, { x, z, r }, stops = t => t === BUILDING || t === WATER) {
+  let worst = null;
+  for (let row = Math.floor((z - r) / TILE); row <= Math.floor((z + r) / TILE); row++) for (let col = Math.floor((x - r) / TILE); col <= Math.floor((x + r) / TILE); col++) {
+    if (!stops(tileAt(city, (col + 0.5) * TILE, (row + 0.5) * TILE))) continue;
+    const nearX = Math.max(col * TILE, Math.min(x, (col + 1) * TILE)), nearZ = Math.max(row * TILE, Math.min(z, (row + 1) * TILE)), dx = x - nearX, dz = z - nearZ, d = Math.hypot(dx, dz);
+    if (d >= r) continue;
+    let out;
+    if (d > 1e-6) out = { nx: dx / d, nz: dz / d, deep: r - d };
+    else {                                    // its middle is inside: leave by the nearest side
+      const gaps = [[x - col * TILE, -1, 0], [(col + 1) * TILE - x, 1, 0], [z - row * TILE, 0, -1], [(row + 1) * TILE - z, 0, 1]].sort((a, b) => a[0] - b[0])[0];
+      out = { nx: gaps[1], nz: gaps[2], deep: gaps[0] + r };
+    }
+    if (!worst || out.deep > worst.deep) worst = out;
+  }
+  return worst;
+}
+
+// Keeps a car out of walls and water. Returns how hard it hit, in metres a second.
+function hitWalls(city, car) {
+  let hard = 0;
+  for (let k = 0; k < 3; k++) {
+    const c = circles(car)[k], out = inWall(city, c);
+    if (!out) continue;
+    const { nx, nz, deep } = out, x = c.x - nx * c.r, z = c.z - nz * c.r;
+    car.x += nx * deep; car.z += nz * deep;
+    const [vx, vz] = paceAt(car, x, z), into = -(vx * nx + vz * nz);
+    if (into <= 0) continue;
+    const push = into * 1.25 / easeAt(car, x, z, nx, nz);
+    shove(car, x, z, nx * push, nz * push);
+    hard = Math.max(hard, into);
+  }
+  return hard;
+}
+// Two cars: parts them if they touch, and swaps their pushes. Returns how hard they met, or 0.
+function collide(a, b) {
+  const far = (CARS[a.kind].long + CARS[b.kind].long) / 2;
+  if (Math.abs(a.x - b.x) > far || Math.abs(a.z - b.z) > far) return 0;
+  let worst = null;
+  for (const p of circles(a)) for (const q of circles(b)) {
+    const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz) || 1e-6, deep = p.r + q.r - d;
+    if (deep > 0 && (!worst || deep > worst.deep)) worst = { deep, nx: dx / d, nz: dz / d, x: p.x + dx / d * p.r, z: p.z + dz / d * p.r };
+  }
+  if (!worst) return 0;
+  const { nx, nz, deep, x, z } = worst, ma = CARS[a.kind].heavy, mb = CARS[b.kind].heavy, share = mb / (ma + mb);
+  a.x -= nx * deep * share; a.z -= nz * deep * share; b.x += nx * deep * (1 - share); b.z += nz * deep * (1 - share);
+  const [ax, az] = paceAt(a, x, z), [bx, bz] = paceAt(b, x, z), into = (ax - bx) * nx + (az - bz) * nz;
+  if (into <= 0) return 0;
+  const push = into * 1.3 / (easeAt(a, x, z, nx, nz) + easeAt(b, x, z, nx, nz));
+  shove(a, x, z, -nx * push, -nz * push); shove(b, x, z, nx * push, nz * push);
+  return into;
+}
+
+// Harm from a crash that hard: scratches cost nothing, and it grows with speed.
+const harm = hard => hard < 4 ? 0 : (hard - 4) * 2.2;
+// Takes health off a car. With none left it catches fire; true when that has just happened.
+function hurt(car, much) {
+  if (car.wreck || car.burning || much <= 0) return false;
+  car.hp = Math.max(0, car.hp - much);
+  if (car.hp) return false;
+  car.burning = FUSE;
+  return true;
+}
+// Lets the fire burn on. True in the step it blows up.
+function burn(car, dt) {
+  if (!car.burning) return false;
+  car.burning = Math.max(0, car.burning - dt);
+  if (car.burning) return false;
+  car.wreck = true;
+  return true;
+}
+// The people in the street: all of them adults. They stroll along the pavements, run from danger, and get hit.
+// No drawing in here. A person is { x, z, angle, look, hp, state, clock, goal }.
+// build.mjs puts this file into index.html without the word `export`.
+
+const GIRTH = 0.45, STROLL = 1.5, RUN = 5.2;
+// The kinds of people. slow: how fast they are beside the others.
+const LOOKS = [{ name: 'plain', slow: 1 }, { name: 'suit', slow: 1.05 }, { name: 'docker', slow: 0.95 }, { name: 'pensioner', slow: 0.6 }];
+const newPerson = (x, z, look, angle = 0) => ({ x, z, angle, look, hp: 20, state: 'walk', clock: 0, goal: null });
+const walkable = t => t === PAVEMENT || t === PARK, middle = (col, row) => ({ x: (col + 0.5) * TILE, z: (row + 0.5) * TILE });
+
+// Where to stroll next: on ahead if that can be walked, now and then round a corner, and back only from a dead end.
+function nextGoal(city, p, roll) {
+  const col = Math.floor(p.x / TILE), row = Math.floor(p.z / TILE), facing = ((Math.round(p.angle / (Math.PI / 2)) % 4) + 4) % 4, free = [];
+  for (const turn of [0, 1, 3]) { const way = (facing + turn) % 4, [dx, dz] = WAYS[way], to = middle(col + dx, row + dz); if (walkable(tileAt(city, to.x, to.z))) free.push(to); }
+  if (free.length) return free.length > 1 && roll(5) === 0 ? free[1 + roll(free.length - 1)] : free[0];
+  const [dx, dz] = WAYS[(facing + 2) % 4], to = middle(col + dx, row + dz);
+  return walkable(tileAt(city, to.x, to.z)) ? to : middle(col, row);
+}
+// Frightens someone away from a spot, for that many seconds.
+function scare(p, x, z, seconds) {
+  if (p.state === 'dead') return;
+  p.angle = Math.atan2(p.z - z, p.x - x); p.state = 'flee'; p.clock = Math.max(p.clock, seconds); p.goal = null;
+}
+// Moves someone and slides them along whatever is in the way. True if something was.
+function tread(city, p, dx, dz) {
+  p.x += dx; p.z += dz;
+  let met = false;
+  for (let k = 0; k < 2; k++) { const out = inWall(city, { x: p.x, z: p.z, r: GIRTH }); if (!out) break; p.x += out.nx * out.deep; p.z += out.nz * out.deep; met = true; }
+  return met;
+}
+function stroll(city, p, roll, dt) {
+  if (p.state === 'dead') return;
+  const pace = LOOKS[p.look].slow * dt;
+  if (p.state === 'flee') {
+    p.clock -= dt;
+    if (tread(city, p, Math.cos(p.angle) * RUN * pace, Math.sin(p.angle) * RUN * pace)) p.angle += (roll(2) ? 1 : -1) * (0.6 + roll(10) / 10);
+    if (p.clock <= 0) { p.state = 'walk'; p.clock = 0; }
+    return;
+  }
+  p.goal ??= nextGoal(city, p, roll);
+  const dx = p.goal.x - p.x, dz = p.goal.z - p.z, d = Math.hypot(dx, dz);
+  if (d < 0.3) { p.goal = null; return; }
+  p.angle = Math.atan2(dz, dx);
+  if (tread(city, p, dx / d * Math.min(d, STROLL * pace), dz / d * Math.min(d, STROLL * pace))) p.goal = null;
+}
+
+// Whether a car is touching someone: how fast it bears down on them there, or -1 when it isn't touching.
+function struck(car, p) {
+  const { long, wide } = CARS[car.kind], dx = p.x - car.x, dz = p.z - car.z, cos = Math.cos(car.angle), sin = Math.sin(car.angle);
+  const along = dx * cos + dz * sin, side = dz * cos - dx * sin, a = Math.max(-long / 2, Math.min(long / 2, along)), b = Math.max(-wide / 2, Math.min(wide / 2, side));
+  if (Math.hypot(along - a, side - b) >= GIRTH) return -1;
+  const vx = car.vx - car.spin * dz, vz = car.vz + car.spin * dx, d = Math.hypot(dx, dz) || 1;
+  return Math.max(0, (vx * dx + vz * dz) / d);
+}
+// Someone is about to be run over: a car comes at them fast, within a second or so. They jump aside, across its path.
+function dodge(car, p) {
+  const v = Math.hypot(car.vx, car.vz), dx = p.x - car.x, dz = p.z - car.z, along = (dx * car.vx + dz * car.vz) / (v || 1), side = (dz * car.vx - dx * car.vz) / (v || 1);
+  if (v < 5 || along < 0 || along > v * 1.1 || Math.abs(side) > 3) return false;
+  const away = Math.atan2(car.vz, car.vx) + (side < 0 ? -1 : 1) * Math.PI / 2;
+  p.angle = away; p.state = 'flee'; p.clock = Math.max(p.clock, 1.5); p.goal = null;
+  return true;
+}
+// Takes health off someone. True if that killed them.
+function wound(p, much) {
+  if (p.state === 'dead') return false;
+  p.hp -= much;
+  if (p.hp > 0) return false;
+  p.state = 'dead'; p.clock = 0;
+  return true;
+}
+// A place on a pavement or in a park between `near` and `far` metres from a spot, for someone new; null if a few tries find none.
+function doorstep(city, x, z, near, far, roll) {
+  for (let k = 0; k < 12; k++) {
+    const a = roll(628) / 100, d = near + roll(Math.round((far - near) * 10)) / 10, col = Math.floor((x + Math.cos(a) * d) / TILE), row = Math.floor((z + Math.sin(a) * d) / TILE), at = middle(col, row);
+    if (walkable(tileAt(city, at.x, at.z)) && Math.hypot(at.x - x, at.z - z) >= near) return at;
+  }
+  return null;
+}
+// Drivers who keep to their lane, stop at lights and for whatever is in front of them, and choose their way at crossings.
+// No drawing in here. A driver is { car, from, way, next, wait, cruise, goal }: on the street from crossing `from` that way, then on by `next`.
+// build.mjs puts this file into index.html without the word `export`.
+
+const CRUISE = 10, GREEN = 7, AMBER = 2;
+// Whether cars going that way may enter a crossing now. Streets take turns, with a pause between for the crossing to clear.
+function green(n, way, time) {
+  const at = (time + n % 3 * 3) % (2 * (GREEN + AMBER));
+  return way % 2 ? at >= GREEN + AMBER && at < 2 * GREEN + AMBER : at < GREEN;
+}
+// Any way on but back, unless there is no other.
+function chooseWay(city, n, way, roll) {
+  const ways = [way, (way + 1) % 4, (way + 3) % 4].filter(w => onward(city, n, w) >= 0);
+  return ways.length ? ways[roll(ways.length)] : (way + 2) % 4;
+}
+function newDriver(city, car, from, way, along, roll) {
+  const at = lane(city, from, way, along);
+  Object.assign(car, { x: at.x, z: at.z, angle: at.angle });
+  return { car, from, way, next: chooseWay(city, onward(city, from, way), way, roll), wait: 0, cruise: CRUISE + roll(4) - 1 };
+}
+const turned = a => Math.atan2(Math.sin(a), Math.cos(a));
+// Steers a car towards a spot: { steer, off }, where off is how far it points away from it.
+function towards(car, x, z) { const off = turned(Math.atan2(z - car.z, x - car.x) - car.angle); return { steer: Math.max(-1, Math.min(1, off * 2.5)), off }; }
+
+// What a driver does now: { gas, steer }. things: other cars and people, as { x, z, r }, that it must not hit.
+function driver(city, d, things, time, roll, dt) {
+  const { car } = d;
+  let to = onward(city, d.from, d.way), a = crossing(city, d.from), b = crossing(city, to), [dx, dz] = WAYS[d.way];
+  let long = Math.abs(b.x - a.x) + Math.abs(b.z - a.z), along = (car.x - a.x) * dx + (car.z - a.z) * dz;
+  // Past the middle of the crossing for its turn: it is on the next street. Turns start a little before that, right ones soonest.
+  const bend = (d.next - d.way + 4) % 4, start = [0, 6, 0, 3][bend];
+  if (along > long - start) {
+    d.from = to; d.way = d.next; to = onward(city, d.from, d.way); d.next = chooseWay(city, to, d.way, roll);
+    [dx, dz] = WAYS[d.way]; a = b; b = crossing(city, to); long = Math.abs(b.x - a.x) + Math.abs(b.z - a.z); along = (car.x - a.x) * dx + (car.z - a.z) * dz;
+  }
+  const v = ahead(car), aim = lane(city, d.from, d.way, Math.max(along, 0) + 5 + Math.max(0, v) * 0.35), { steer, off } = towards(car, aim.x, aim.z);
+  let pace = d.cruise * (Math.abs(off) > 0.35 ? 0.45 : 1);
+  const left = long - along, nose = CARS[car.kind].long / 2;
+  if (d.next !== d.way && left < 16) pace = Math.min(pace, 5.5);
+  if (left - nose > 4 && left - nose < 4.5 + v * v / 14 + 1 && !green(to, d.way, time)) pace = Math.min(pace, Math.max(0, (left - nose - 5) * 1.2));
+  // Whatever stands in its path, looking further ahead the faster it goes.
+  const cos = Math.cos(car.angle), sin = Math.sin(car.angle), look = nose + 2.5 + Math.max(0, v) * 0.9;
+  let room = Infinity;
+  for (const t of things) { const ox = t.x - car.x, oz = t.z - car.z; if (Math.abs(ox) > 24 || Math.abs(oz) > 24) continue; const f = ox * cos + oz * sin, s = oz * cos - ox * sin; if (f > 0 && f - t.r < look && Math.abs(s) < CARS[car.kind].wide / 2 + t.r * 0.8) room = Math.min(room, f - t.r - nose); }
+  d.wait = room < 3 && Math.abs(v) < 0.5 ? d.wait + dt : Math.max(0, d.wait - dt * 0.5);
+  if (room < Infinity && d.wait < 7) pace = Math.min(pace, Math.max(0, (room - 1.5) * 1.1));
+  else if (d.wait >= 7) pace = Math.min(pace, 2.5);                   // waited long enough: it noses its way out
+  return { gas: v > pace + 1.5 ? -1 : v > pace ? (pace < 0.3 && v > 0.2 ? -0.6 : 0) : Math.min(1, (pace - v) * 0.5), steer };
+}
+const bodies = car => circles(car);
+// The living city: the player, everyone else, the police, weapons and the score. No drawing in here.
+// tick() moves it all on and leaves what happened in w.events, for the page to show and sound.
+// build.mjs puts this file into index.html without the word `export`.
+
+const GUNS = {
+  pistol: { gap: 0.32, harm: 12, reach: 38, spread: 0.03, shots: 1, crate: 40 },
+  scatter: { gap: 0.8, harm: 9, reach: 18, spread: 0.3, shots: 6, crate: 14 },
+  rattler: { gap: 0.09, harm: 8, reach: 42, spread: 0.09, shots: 1, crate: 120 },
+};
+const STEPS = [0, 12, 35, 80, 150, 260, 420];              // heat needed for each wanted step
+const LOST = 14, TRAFFIC = 26, PEOPLE = 40, NEAR = 45, FAR = 105, GONE = 135, KINDS = ['runabout', 'runabout', 'saloon', 'saloon', 'saloon', 'taxi', 'van', 'lorry', 'racer', 'ambulance'];
+const wanted = w => STEPS.findLastIndex(s => w.heat >= s);
+const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const spotOf = w => w.me.car ?? w.me;
+
+function newWorld(seed) {
+  const city = buildCity(seed), w = { city, seed, roll: dice(seed ^ 0x5bd1), time: 0, cars: [], drivers: [], people: [], police: [], shots: [], crates: [], blood: [], events: [], heat: 0, unseen: 0, odds: 1, money: 0, tally: { cars: 0, people: 0 }, me: null };
+  const n = 1 + city.xs.length, p = crossing(city, n);
+  w.me = { x: p.x + 1.5 * TILE, z: p.z + 1.5 * TILE, angle: 0, hp: 100, armour: 0, car: null, gun: null, ammo: { pistol: 0, scatter: 0, rattler: 0 }, cool: 0, held: 0, down: 0 };
+  for (const b of city.blocks) if (b.kind === YARD) for (let k = 0; k < b.w * b.h / 9; k++) w.cars.push(newCar(KINDS[w.roll(KINDS.length)], (b.x + 1 + w.roll(Math.max(1, b.w - 2)) + 0.5) * TILE, (b.y + 1 + w.roll(Math.max(1, b.h - 2)) + 0.5) * TILE, w.roll(4) * Math.PI / 2));
+  // Two parked cars that touch: the later one goes.
+  w.cars = w.cars.filter((c, i) => !w.cars.slice(0, i).some(o => gap(o, c) < 7));
+  const near = lane(city, n, 0, 15); w.cars.push(newCar('saloon', near.x, near.z + TILE * 0.9, 0));
+  for (let k = 0; k < 24; k++) { const at = doorstep(city, W * TILE / 2, H * TILE / 2, 0, W * TILE / 2, w.roll); if (at) w.crates.push({ ...at, what: ['pistol', 'scatter', 'rattler', 'health', 'armour'][k % 5], back: 0 }); }
+  // Four spray shops, two on each side of the river: a new coat, and nobody knows the car.
+  w.sprays = [[2, 2], [city.wet, city.ys.length - 3], [city.wet + 3, 2], [city.xs.length - 2, city.ys.length - 3]].map(([i, j]) => { const m = i + j * city.xs.length, to = crossing(city, m), a = crossing(city, m - 1); return { ...lane(city, m - 1, 0, (to.x - a.x) / 2), back: 0 }; });
+  for (let k = 0; k < 400 && w.drivers.length < TRAFFIC; k++) addDriver(w, 25);
+  for (let k = 0; k < 200 && w.people.length < PEOPLE; k++) addPerson(w, 12);
+  return w;
+}
+function addDriver(w, near, kind = KINDS[w.roll(KINDS.length)]) {
+  const { city, roll } = w, me = spotOf(w), n = roll(city.xs.length * city.ys.length), way = roll(4), to = onward(city, n, way);
+  if (to < 0) return null;
+  const long = gap(crossing(city, n), crossing(city, to)), along = 8 + roll(Math.max(1, Math.floor(long - 16))), at = lane(city, n, way, along), d = gap(at, me);
+  if (d < near || d > FAR || w.cars.some(c => gap(c, at) < 11)) return null;
+  const one = newDriver(city, newCar(kind, 0, 0, 0), n, way, along, roll);
+  w.cars.push(one.car); w.drivers.push(one);
+  return one;
+}
+function addPerson(w, near) { const me = spotOf(w), at = doorstep(w.city, me.x, me.z, near, FAR, w.roll); if (at) { const luck = w.roll(10); w.people.push(newPerson(at.x, at.z, luck < 5 ? 0 : luck < 7 ? 1 : luck < 8 ? 2 : 3, w.roll(4) * Math.PI / 2)); } }
+
+const say_ = (w, what, more = {}) => w.events.push({ what, ...more });
+function earn(w, much, at) { const sum = much * w.odds; w.money += sum; say_(w, 'earn', { much: sum, x: at.x, z: at.z }); }
+// truce: the police keep out of a fight between gangs until it is over.
+function crime(w, heat) { if (w.truce) return; w.heat = Math.min(STEPS.at(-1) + 60, w.heat + heat); w.unseen = 0; }
+const panic = (w, x, z, reach, seconds) => { for (const p of w.people) if (Math.hypot(p.x - x, p.z - z) < reach && p.state !== 'dead') scare(p, x, z, seconds); };
+
+function kill(w, p, mine, how) {
+  w.blood.push({ x: p.x, z: p.z, at: w.time }); if (w.blood.length > 80) w.blood.shift();
+  say_(w, 'dead', { x: p.x, z: p.z, how, look: p.look }); panic(w, p.x, p.z, 16, 4);
+  if (mine) { w.tally.people++; earn(w, p.cop ? 50 : p.foe ? 25 : 10, p); crime(w, p.cop ? 30 : p.foe ? 3 : 9); }
+}
+function harmCar(w, car, much, mine) { if (mine) car.blame = true; if (hurt(car, much)) say_(w, 'fire', { x: car.x, z: car.z }); }
+function harmMe(w, much) {
+  const { me } = w; if (me.down || much <= 0) return;
+  const kept = Math.min(me.armour, much * 0.7); me.armour -= kept; me.hp -= much - kept; say_(w, 'ouch', { much });
+  if (me.hp <= 0) { me.hp = 0; me.down = 3; me.end = 'dead'; me.car = null; say_(w, 'down', { how: 'dead' }); }
+}
+function blast(w, x, z, mine) {
+  say_(w, 'blast', { x, z }); panic(w, x, z, 40, 6);
+  for (const p of [...w.people]) { const d = Math.hypot(p.x - x, p.z - z); if (d < 7 && wound(p, 60 * (1 - d / 8))) kill(w, p, mine, 'blast'); }
+  for (const c of w.cars) { const d = Math.hypot(c.x - x, c.z - z); if (d > 0.01 && d < 8) { harmCar(w, c, 90 * (1 - d / 9), mine); c.vx += (c.x - x) / d * 5 / CARS[c.kind].heavy; c.vz += (c.z - z) / d * 5 / CARS[c.kind].heavy; } }
+  if (!w.me.car) harmMe(w, Math.max(0, 80 * (1 - gap(w.me, { x, z }) / 8)));
+}
+
+// Fires from a spot. mine: the player's shot, or an officer's.
+function fire(w, from, angle, gun, mine, friend = false) {
+  const g = GUNS[gun];
+  for (let k = 0; k < g.shots; k++) { const a = angle + (w.roll(201) / 100 - 1) * g.spread; w.shots.push({ x: from.x + Math.cos(a) * 0.8, z: from.z + Math.sin(a) * 0.8, dx: Math.cos(a), dz: Math.sin(a), left: g.reach, harm: g.harm, mine, friend }); }
+  say_(w, 'shot', { x: from.x, z: from.z, gun, mine }); if (mine) { panic(w, from.x, from.z, 26, 4); crime(w, 0.8); }
+}
+function flyShots(w, dt) {
+  w.shots = w.shots.filter(s => {
+    for (let go = Math.min(s.left, 70 * dt); go > 0; go -= 0.4) {
+      s.x += s.dx * Math.min(go, 0.4); s.z += s.dz * Math.min(go, 0.4); s.left -= Math.min(go, 0.4);
+      if (inWall(w.city, { x: s.x, z: s.z, r: 0.05 }, t => t !== ROAD && t !== PAVEMENT && t !== PARK && t !== YARD && t !== 0)) { say_(w, 'chip', { x: s.x, z: s.z }); return false; }
+      if (!s.mine && !s.friend && !w.me.car && gap(w.me, s) < 0.6) { harmMe(w, s.harm * 0.6); return false; }
+      const body = w.people.find(p => p.state !== 'dead' && (s.friend ? p.foe : s.mine ? !p.friend : !(p.cop || p.foe)) && gap(p, s) < 0.65);
+      if (body) { say_(w, 'hit', { x: s.x, z: s.z }); if (wound(body, s.harm)) kill(w, body, s.mine, 'shot'); else scare(body, s.x - s.dx, s.z - s.dz, 4); return false; }
+      const car = w.cars.find(c => Math.abs(c.x - s.x) < 4 && Math.abs(c.z - s.z) < 4 && circles(c).some(o => Math.hypot(o.x - s.x, o.z - s.z) < o.r) && !(s.mine && c === w.me.car));
+      if (car) { say_(w, 'clang', { x: s.x, z: s.z }); harmCar(w, car, s.harm, s.mine); if (car === w.me.car) harmMe(w, s.harm * 0.15); return false; }
+    }
+    return s.left > 0;
+  });
+}
+
+// Into the nearest car within reach, or out of the one being driven.
+function door(w) {
+  const { me } = w;
+  if (me.car) {
+    const c = me.car; if (speedOf(c) > 9) return false;
+    for (const turn of [-1, 1]) { const a = c.angle + turn * Math.PI / 2, x = c.x + Math.cos(a) * 1.9, z = c.z + Math.sin(a) * 1.9; if (!inWall(w.city, { x, z, r: GIRTH })) { Object.assign(me, { x, z, angle: c.angle, car: null }); say_(w, 'out'); return true; } }
+    return false;
+  }
+  const car = w.cars.filter(c => !c.wreck && !c.burning && gap(c, me) < CARS[c.kind].long / 2 + 1.4).sort((a, b) => gap(a, me) - gap(b, me))[0];
+  if (!car) return false;
+  const k = w.drivers.findIndex(d => d.car === car), cop = w.police.findIndex(p => p.car === car);
+  if (k >= 0) { const p = newPerson(car.x - Math.sin(car.angle) * -1.9, car.z + Math.cos(car.angle) * -1.9, w.roll(3)); scare(p, car.x, car.z, 5); w.people.push(p); w.drivers.splice(k, 1); crime(w, 5); say_(w, 'thrown', { x: p.x, z: p.z }); }
+  if (cop >= 0) { w.police.splice(cop, 1); crime(w, 25); }
+  me.car = car; say_(w, 'in', { kind: car.kind });
+  return true;
+}
+
+// On foot, the way they face, or sideways for a moment to get round a car.
+function go(city, p, pace, dt) {
+  const a = p.angle + (p.round > 0 ? 1.5 : 0); p.round = Math.max(0, (p.round ?? 0) - dt);
+  if (tread(city, p, Math.cos(a) * pace * dt, Math.sin(a) * pace * dt)) p.round = 0;
+}
+// The police: cars that hunt the player down, and officers who get out to arrest or shoot.
+const FORCE = [0, 1, 2, 3, 4, 5, 7];
+function hunt(w, dt) {
+  const { city, me } = w, at = spotOf(w), level = wanted(w);
+  if (w.police.length < FORCE[level] && w.roll(40) === 0) { let d = null; for (let k = 0; k < 8 && !d; k++) d = addDriver(w, 50, 'police'); if (d) { w.drivers.pop(); w.police.push({ ...d, path: [], out: null, stuck: 0 }); } }
+  let seen = false;
+  for (const c of w.police) {
+    const { car } = c, d = gap(car, at);
+    if (d < 38) seen = true;
+    if (car.wreck || c.out) { drive(car, { hand: true }, dt); continue; }
+    c.leave = !level;
+    if (c.leave) { drive(car, { hand: true }, dt); continue; }
+    let to = at;
+    if (d > 24) {                                       // through the streets while far, straight at them when near
+      if (!c.path.length || c.aim !== nearestCrossing(city, at.x, at.z)) { c.aim = nearestCrossing(city, at.x, at.z); c.path = route(city, nearestCrossing(city, car.x, car.z), c.aim); if (c.path.length > 1 && gap(crossing(city, c.path[0]), crossing(city, c.path[1])) > gap(car, crossing(city, c.path[1]))) c.path.shift(); }
+      while (c.path.length && gap(car, crossing(city, c.path[0])) < 8) c.path.shift();
+      if (c.path.length) to = crossing(city, c.path[0]);
+    }
+    const { steer, off } = towards(car, to.x, to.z), slow = Math.abs(off) > 0.7, close = !me.car && d < 9;
+    c.stuck = speedOf(car) < 1 && !close ? c.stuck + dt : Math.max(0, c.stuck - dt);
+    if (c.stuck > 1.2) c.back = 1; c.back = Math.max(0, (c.back ?? 0) - dt); if (c.back) c.stuck = 0;
+    drive(car, c.back ? { gas: -1, steer: -steer } : { gas: close ? (ahead(car) > 1 ? -1 : 0) : !me.car && d < 30 && speedOf(car) > 3 + (d - 9) * 0.6 ? -1 : slow && speedOf(car) > 9 ? -0.6 : 1, steer, hand: slow && speedOf(car) > 14 }, dt);
+    if (speedOf(car) < 3 && d < 12 && (!me.car || speedOf(me.car) < 3)) { c.out = newPerson(car.x + Math.sin(car.angle) * 1.9, car.z - Math.cos(car.angle) * 1.9, 0); Object.assign(c.out, { cop: true, hp: 40, cool: 0.8 }); w.people.push(c.out); }
+  }
+  let held = false;
+  for (const c of w.police) {
+    const o = c.out; if (!o || o.state === 'dead') continue;
+    const d = gap(o, at);
+    if (!level || (d > 32 && me.car)) { o.cop = false; o.state = 'walk'; c.out = null; c.leave = !level; continue; }       // back on the beat
+    o.angle = Math.atan2(at.z - o.z, at.x - o.x); o.state = 'duty';
+    if (d < 1.6 + (me.car ? 1.5 : 0) && (!me.car || speedOf(me.car) < 2)) held = true;
+    else if (level === 1 || d > 16) go(city, o, 5.4, dt);
+    o.cool -= dt; if (level > 1 && d < 26 && o.cool <= 0) { o.cool = level > 3 ? 0.35 : 0.9; fire(w, o, o.angle + (w.roll(21) - 10) / 100, level > 4 ? 'rattler' : 'pistol', false); }
+  }
+  me.held = held ? me.held + dt : 0;
+  if (me.held > 1.3 && !me.down) { me.down = 3; me.end = 'held'; me.car = null; say_(w, 'down', { how: 'held' }); }
+  w.unseen = seen ? 0 : w.unseen + dt;
+  if (w.unseen > LOST) w.heat = Math.max(0, w.heat - dt * (3 + w.heat * 0.05));
+}
+
+// Armed people who are after the player, and those out on an errand of the story's.
+function cast(w, dt) {
+  const at = spotOf(w);
+  for (const p of w.people) {
+    if (p.state === 'dead') continue;
+    if (p.to) { errand(w, p, dt); continue; }
+    if (p.friend) { help(w, p, dt); continue; }
+    if (!p.foe) continue;
+    const d = gap(p, at); p.state = 'duty'; p.cool -= dt;
+    if (w.me.down || d > 34) continue;
+    p.angle = Math.atan2(at.z - p.z, at.x - p.x);
+    if (d > 14) go(w.city, p, 3, dt);
+    if (d < 24 && p.cool <= 0) { p.cool = 1.4 + w.roll(9) / 10; fire(w, p, p.angle + (w.roll(21) - 10) / 60, 'pistol', false); }
+  }
+}
+// Friends stay close to the player and shoot at whoever is after both.
+function help(w, p, dt) {
+  const at = spotOf(w), foe = w.people.filter(f => f.foe && f.state !== 'dead' && gap(f, p) < 28).sort((a, b) => gap(a, p) - gap(b, p))[0], to = foe ?? at;
+  p.state = 'duty'; p.cool -= dt; p.angle = Math.atan2(to.z - p.z, to.x - p.x);
+  if (gap(p, to) > (foe ? 15 : 5)) go(w.city, p, 5, dt);
+  if (foe && p.cool <= 0) { p.cool = 0.7 + w.roll(5) / 10; fire(w, p, p.angle + (w.roll(21) - 10) / 90, 'pistol', false, true); }
+}
+// Along the pavements beside the streets, from crossing to crossing.
+function errand(w, p, dt) {
+  const { city } = w; p.path ??= route(city, nearestCrossing(city, p.x, p.z), p.to.n);
+  let to = p.to; if (p.path.length) { const c = crossing(city, p.path[0]); to = { x: c.x + 1.5 * TILE, z: c.z + 1.5 * TILE }; if (tileAt(city, to.x, to.z) !== PAVEMENT) to = { x: c.x - 1.5 * TILE, z: c.z - 1.5 * TILE }; if (gap(p, to) < 1.5) { p.path.shift(); return; } }
+  if (gap(p, to) < 0.5) return;
+  p.angle = Math.atan2(to.z - p.z, to.x - p.x); p.state = 'errand'; go(city, p, 2.6, dt);
+}
+
+// Back on their feet: at a hospital street after dying, by the station after an arrest. The odds settle.
+function wake(w) {
+  const { me, city } = w, n = me.end === 'held' ? city.xs.length - 2 : 1 + city.xs.length, p = crossing(city, n);
+  w.odds = me.end === 'held' ? Math.max(1, Math.floor(w.odds / 2)) : 1;
+  Object.assign(me, { x: p.x + 1.5 * TILE, z: p.z + 1.5 * TILE, hp: 100, armour: 0, car: null, gun: null, ammo: { pistol: 0, scatter: 0, rattler: 0 }, held: 0, down: 0, end: null });
+  w.heat = 0; w.truce = false; w.police.forEach(c => { c.leave = true; }); w.shots = []; say_(w, 'awake');
+}
+
+// input: { x, y: which way to walk, screen-wise; gas, steer, hand; shoot; aim: an angle or null }.
+function tick(w, input, dt) {
+  const { me, city, roll } = w; w.time += dt; me.cool = Math.max(0, me.cool - dt);
+  if (me.down) { me.down -= dt; if (me.down <= 0) wake(w); }
+  else if (me.car) { drive(me.car, input, dt); me.x = me.car.x; me.z = me.car.z; me.angle = me.car.angle; if (me.car.wreck) me.car = null; }
+  else { const d = Math.hypot(input.x, input.y); if (input.aim != null) me.angle = input.aim; else if (d) me.angle = Math.atan2(input.y, input.x); if (d) tread(city, me, input.x / Math.max(1, d) * 5.6 * dt, input.y / Math.max(1, d) * 5.6 * dt); }
+  if (input.shoot && me.gun && !me.down && !me.cool && me.ammo[me.gun] > 0) { me.cool = GUNS[me.gun].gap; me.ammo[me.gun]--; const c = me.car, side = me.angle + (c ? Math.PI / 2 : 0); fire(w, c ? { x: c.x + Math.cos(side) * 1.4, z: c.z + Math.sin(side) * 1.4 } : me, input.aim ?? me.angle, me.gun, true); if (!me.ammo[me.gun]) me.gun = Object.keys(GUNS).find(k => me.ammo[k] > 0) ?? null; }
+
+  const at = spotOf(w), bodies = w.cars.filter(c => gap(c, at) < 140).flatMap(c => circles(c).map(o => ({ ...o, car: c }))), feet = w.people.filter(p => p.state !== 'dead').map(p => ({ x: p.x, z: p.z, r: 0.7 })); if (!me.car && !me.down) feet.push({ x: me.x, z: me.z, r: 0.7 });
+  for (const d of w.drivers) { if (d.car.wreck || d.car.burning) { d.gone = true; continue; } drive(d.car, driver(city, d, [...bodies.filter(o => o.car !== d.car), ...feet], w.time, roll, dt), dt); }
+  for (const d of w.drivers) if (d.gone) { const p = newPerson(d.car.x + Math.sin(d.car.angle) * 1.9, d.car.z - Math.cos(d.car.angle) * 1.9, roll(3)); scare(p, d.car.x, d.car.z, 6); if (!d.car.wreck) w.people.push(p); }
+  w.drivers = w.drivers.filter(d => !d.gone);
+  hunt(w, dt);
+  cast(w, dt);
+  const busy = new Set([me.car, ...w.drivers.map(d => d.car), ...w.police.map(c => c.car)]);
+  for (const c of w.cars) {
+    if (!busy.has(c) && (speedOf(c) > 0.01 || c.spin)) drive(c, { hand: true }, dt);
+    const hard = speedOf(c) || c.spin ? hitWalls(city, c) : 0; if (hard > 4) { harmCar(w, c, harm(hard), c === me.car); say_(w, 'crash', { x: c.x, z: c.z, hard, mine: c === me.car }); if (c === me.car) harmMe(w, Math.max(0, hard - 14)); }
+    if (burn(c, dt)) { const mine = c.blame; if (c === me.car) { me.car = null; harmMe(w, 200); } blast(w, c.x, c.z, mine); if (mine) { w.tally.cars++; earn(w, 25, c); crime(w, 8); } }
+  }
+  const quick = new Map(w.cars.map(c => [c, speedOf(c)]));
+  for (let i = 0; i < w.cars.length; i++) for (let j = 0; j < i; j++) {
+    const a = w.cars[i], b = w.cars[j]; if (Math.abs(a.x - b.x) > 9 || Math.abs(a.z - b.z) > 9) continue;
+    const hard = collide(a, b); if (hard < 4) continue;
+    const mine = a === me.car || b === me.car; harmCar(w, a, harm(hard) / CARS[a.kind].heavy ** 0.5, mine); harmCar(w, b, harm(hard) / CARS[b.kind].heavy ** 0.5, mine); say_(w, 'crash', { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, hard, mine });
+    // Whoever drove faster is to blame: being rammed by the police is no crime.
+    const other = a === me.car ? b : a; if (mine) { if (quick.get(me.car) > quick.get(other)) crime(w, w.police.some(c => c.car === other) ? 6 : 1.5); harmMe(w, Math.max(0, hard - 16)); }
+  }
+  for (const p of w.people) {
+    if (p.state === 'dead') continue; if (p.state !== 'duty' && p.state !== 'errand') stroll(city, p, roll, dt);
+    for (const c of w.cars) {
+      if (Math.abs(c.x - p.x) > 30 || Math.abs(c.z - p.z) > 30) continue;
+      const v = struck(c, p); if (v > 3.5) { if (wound(p, v * 3.2)) kill(w, p, c === me.car, 'car'); else { say_(w, 'thump', { x: p.x, z: p.z }); if (c === me.car) crime(w, 3); } p.x += c.vx * 0.05; p.z += c.vz * 0.05; } else if (v >= 0 && !p.to) { if (p.cop || p.foe || p.friend) p.round = 0.6; const d = gap(p, c) || 1; tread(city, p, (p.x - c.x) / d * 0.12, (p.z - c.z) / d * 0.12); }
+      else if (c === me.car && p.state !== 'duty' && p.state !== 'errand' && p.state !== 'flee' && dodge(c, p)) p.shout = w.time;
+    }
+  }
+  if (!me.car && !me.down) for (const c of w.cars) { const v = struck(c, me); if (v > 3.5) { harmMe(w, v * 2.5); tread(city, me, c.vx * 0.08, c.vz * 0.08); } else if (v >= 0) { const d = gap(me, c) || 1; tread(city, me, (me.x - c.x) / d * 0.1, (me.z - c.z) / d * 0.1); } }
+  flyShots(w, dt);
+  for (const c of w.crates) { if (c.back) { c.back = Math.max(0, c.back - dt); continue; } if (me.down || gap(c, at) > (me.car ? 2.4 : 1.4)) continue; c.back = 60; if (c.what === 'health') me.hp = 100; else if (c.what === 'armour') me.armour = 100; else { me.ammo[c.what] += GUNS[c.what].crate; me.gun = c.what; } say_(w, 'crate', { kind: c.what }); }
+
+  for (const s of w.sprays) { s.back = Math.max(0, s.back - dt); if (me.car && !s.back && gap(s, me.car) < 4 && speedOf(me.car) < 8 && (w.heat || me.car.hp < CARS[me.car.kind].hp)) { s.back = 30; w.heat = 0; me.car.hp = CARS[me.car.kind].hp; me.car.coat = (me.car.coat ?? 0) + 1; w.police.forEach(c => { if (gap(c.car, me.car) > 25) c.leave = true; }); say_(w, 'spray', { x: s.x, z: s.z }); } }
+
+  // The city goes on only around the player: what is far away and out of sight makes room for something new.
+  const away = c => gap(c, at) > GONE; w.drivers = w.drivers.filter(d => { if (away(d.car)) { d.car.gone = true; return false; } return true; }); w.police = w.police.filter(c => { if (away(c.car) || (c.leave && gap(c.car, at) > 60) || (c.out?.state === 'dead' && gap(c.car, at) > 60)) { c.car.gone = c.car !== me.car; if (c.out) c.out.cop = false; return false; } return true; });
+  w.cars = w.cars.filter(c => c === me.car || c.kept || !(c.gone || (c.wreck && gap(c, at) > 70)));
+  w.people = w.people.filter(p => (p.kept || gap(p, at) < GONE) && !(p.state === 'dead' && (p.clock += dt) > 40));
+  if (w.drivers.length < TRAFFIC && roll(6) === 0) addDriver(w, 70); if (w.people.filter(p => p.state !== 'dead').length < PEOPLE && roll(6) === 0) addPerson(w, NEAR);
+}
+// The Long Odds: phones, jobs, factions and the odds. No drawing in here. A job is a list of steps, and each step is data;
+// the words for it are in words.js, under j_<job> (its name), b_<job> (who says what) and s_<job><step> (what to do now).
+// build.mjs puts this file into index.html without the word `export`.
+
+const FACTIONS = ['local', 'halcyon', 'magpies', 'vigil'], RIVAL = { local: 'halcyon', halcyon: 'local', magpies: 'vigil', vigil: 'magpies' };
+const TOWN = 9;                                       // Vantry is always the same city
+// steps. go: be there, in a car (or a kind of car) if it says so. take: get into a car that waits there. rounds: visit all, in any
+// order. race: visit all in order, against par. crash: that many hard knocks and nobody dead. fight: bring down those who wait there.
+// hold: stay there while they come. trail: follow someone, not too close. shake: lose the police. choose: pick one of the phones.
+const JOBS = [
+  { id: 'wrong', by: 'exchange', act: 1, pay: 200, steps: [{ do: 'take', kind: 'saloon', at: 'phone1' }, { do: 'go', at: 'quay', car: true, secs: 100 }] },
+  { id: 'hands', by: 'local', act: 1, pay: 350, steps: [{ do: 'take', kind: 'lorry', at: 'docks' }, { do: 'go', at: 'market', car: 'lorry', secs: 130, clean: true }, { do: 'go', at: 'docks', car: 'lorry', secs: 130, clean: true }] },
+  { id: 'act', by: 'halcyon', act: 1, pay: 450, steps: [{ do: 'crash', n: 3, secs: 110, clean: true }, { do: 'shake' }, { do: 'go', at: 'tower' }] },
+  { id: 'scrap', by: 'magpies', act: 1, pay: 600, steps: [{ do: 'take', kind: 'racer', at: 'arcade' }, { do: 'go', at: 'yard', car: 'racer', secs: 90, crush: true }, { do: 'take', kind: 'taxi', at: 'station' }, { do: 'go', at: 'yard', car: 'taxi', secs: 90, crush: true }] },
+  { id: 'hours', by: 'vigil', act: 2, pay: 700, steps: [{ do: 'take', kind: 'ambulance', at: 'hall' }, { do: 'rounds', at: ['market', 'arcade', 'park', 'station', 'tower'], car: 'ambulance', secs: 210, clean: true }, { do: 'go', at: 'hall', car: 'ambulance', secs: 60 }] },
+  { id: 'even', by: 'any', act: 2, pay: 900, steps: [{ do: 'hold', at: 'market', secs: 50, n: 8 }, { do: 'shake', heat: 40 }] },
+  { id: 'heat', by: 'exchange', act: 2, pay: 1000, steps: [{ do: 'take', kind: 'racer', at: 'phone1' }, { do: 'race', at: ['arcade', 'tower', 'station', 'park', 'quay'], car: true, par: 70 }] },
+  { id: 'slips', by: 'nobody', act: 2, pay: 800, steps: [{ do: 'go', at: 'arcade' }, { do: 'trail', from: 'arcade', to: 'exchange' }, { do: 'shake', heat: 40 }] },
+  { id: 'fixed', by: 'any', act: 3, pay: 1400, steps: [{ do: 'take', kind: 'van', at: 'yard' }, { do: 'go', at: 'docks', car: 'van', secs: 100 }, { do: 'go', at: 'tower', car: 'van', secs: 100 }, { do: 'fight', at: 'station', n: 5 }] },
+  { id: 'late', by: 'magpies', act: 3, pay: 0, steps: [{ do: 'take', kind: 'ambulance', at: 'hall' }, { do: 'go', at: 'quay', car: 'ambulance', secs: 75, soft: true }, { do: 'go', at: 'phone1' }] },
+  { id: 'closing', by: 'best', act: 3, pay: 2000, steps: [{ do: 'fight', at: 'exchange', n: 7, friends: true }, { do: 'shake', heat: 60 }] },
+  { id: 'night', by: 'ada', act: 3, pay: 5000, steps: [{ do: 'go', at: 'hall', heat: 120, vest: true }, { do: 'go', at: 'tower', heat: 170, vest: true }, { do: 'choose', at: ['quay', 'exchange', 'phone1'], ends: ['settle', 'house', 'void'] }] },
+];
+const PLACES = { phone1: [0.08, 0.1], quay: [0.95, 0.86], docks: [0.1, 0.85], market: [0.3, 0.45], tower: [0.72, 0.2], arcade: [0.32, 0.12], yard: [0.9, 0.55], station: [0.62, 0.62], hall: [0.22, 0.68], park: [0.8, 0.8], exchange: [0.95, 0.12] };
+// Every place is a street corner: the pavement beside a crossing.
+function places(city) {
+  const across = city.xs.length, all = {}, used = new Set();
+  for (const [name, [u, v]] of Object.entries(PLACES)) {
+    let n = Math.round(u * (across - 1)) + Math.round(v * (city.ys.length - 1)) * across;
+    while (used.has(n)) n++;
+    used.add(n);
+    const p = crossing(city, n), spots = [[1.5, 1.5], [-1.5, 1.5], [1.5, -1.5], [-1.5, -1.5]].map(([a, b]) => ({ x: p.x + a * TILE, z: p.z + b * TILE, n }));
+    all[name] = spots.find(s => tileAt(city, s.x, s.z) === PAVEMENT);
+  }
+  return all;
+}
+const newStory = () => ({ done: [], respect: { local: 0, halcyon: 0, magpies: 0, vigil: 0 }, job: null, end: null, tries: 0 });
+const nextJob = s => JOBS.find(j => !s.done.includes(j.id)) ?? null;
+// Whose phone rings for a job: a faction's own, or for some jobs whoever respects you most.
+const giver = (s, job) => job.by === 'any' || job.by === 'best' ? FACTIONS.reduce((a, b) => s.respect[b] > s.respect[a] ? b : a) : job.by;
+const RINGS = { exchange: 'phone1', nobody: 'park', ada: 'phone1', local: 'docks', halcyon: 'tower', magpies: 'yard', vigil: 'hall' };
+const respectOf = (s, who, by) => { s.respect[who] = Math.max(-100, Math.min(100, s.respect[who] + by)); };
+// How many factions can't stand you. The odds lengthen by one with each job, and by one more for each of these.
+const hated = s => FACTIONS.filter(f => s.respect[f] <= -30).length;
+
+const near = (a, b, r) => Math.hypot(a.x - b.x, a.z - b.z) < r;
+const tell_ = (w, what, more = {}) => w.events.push({ what, ...more });
+
+function startJob(w, s, map) {
+  const job = nextJob(s);
+  s.job = { id: job.id, by: giver(s, job), step: -1, left: null, got: 0, seen: [], car: null, cast: [], pals: [] };
+  tell_(w, 'job', { id: job.id, by: s.job.by });
+  nextStep(w, s, map);
+}
+const stepOf = s => JOBS.find(j => j.id === s.job.id).steps[s.job.step];
+function nextStep(w, s, map) {
+  const { job } = s, all = JOBS.find(j => j.id === job.id);
+  job.step++;
+  const step = stepOf(s);
+  if (!step) { finish(w, s, all); return; }
+  Object.assign(job, { left: step.secs ?? step.par ?? null, got: 0, seen: [], near: -7, there: false, from: w.tally.people });
+  w.truce = ['fight', 'hold', 'choose'].includes(step.do); if (w.truce) w.heat = 0;
+  if (step.heat) { w.heat = Math.max(w.heat, step.heat); if (step.vest) w.me.hp = w.me.armour = 100; }
+  if (step.do === 'take') { const at = beside(w.city, map[step.at]); job.car = Object.assign(newCar(step.kind, at.x, at.z, 0), { kept: true }); w.cars = w.cars.filter(c => c === w.me.car || !near(c, at, 7)); w.cars.push(job.car); }
+  if ((step.do === 'fight' || step.do === 'hold') && !w.me.gun) { w.me.gun = 'pistol'; w.me.ammo.pistol = 60; tell_(w, 'crate', { kind: 'pistol' }); }      // someone left it by the phone
+  if (step.do === 'fight') { job.cast = band(w, map[step.at], step.n, 9); if (step.friends) job.pals = pals(w, Math.max(1, Math.floor(s.respect[job.by] / 20))); }
+  if (step.do === 'trail') { const at = map[step.from]; const p = Object.assign(newPerson(at.x, at.z, 1), { kept: true, to: map[step.to], state: 'errand' }); w.people.push(p); job.cast = [p]; }
+  tell_(w, 'step', { id: job.id, n: job.step });
+}
+// The pavement a few metres along from a corner, where a car can wait.
+function beside(city, at) { const x = at.x + 6 * Math.sign(at.x - crossing(city, at.n).x); return tileAt(city, x, at.z) === PAVEMENT ? { x, z: at.z } : at; }
+// Armed people who wait near a spot.
+function band(w, at, n, wide) {
+  return Array.from({ length: n }, (_, k) => {
+    const a = k * 2.4, d = 2 + (k / n) * wide; let x = at.x + Math.cos(a) * d, z = at.z + Math.sin(a) * d;
+    if (tileAt(w.city, x, z) === BUILDING) { x = at.x; z = at.z; }
+    const p = Object.assign(newPerson(x, z, 2), { foe: true, kept: true, hp: 24, state: 'duty', cool: 1 + k * 0.2 }); w.people.push(p); return p;
+  });
+}
+// The faction that thinks most of you sends people along: the better it thinks of you, the more.
+function pals(w, n) { return band(w, spotOf(w), n, 4).map(p => Object.assign(p, { foe: false, friend: true, look: 0, hp: 60 })); }
+function finish(w, s, all) {
+  const { job } = s;
+  s.done.push(job.id); w.truce = false; s.job = null; s.tries = 0; release(job);
+  if (FACTIONS.includes(job.by)) { respectOf(s, job.by, 25); respectOf(s, RIVAL[job.by], -15); }
+  w.money += all.pay * w.odds; w.odds = Math.min(20, w.odds + 1 + hated(s));
+  tell_(w, 'done', { id: job.id, pay: all.pay });
+}
+function fail(w, s, why) {
+  const { job } = s; if (!job) return;
+  if (FACTIONS.includes(job.by)) respectOf(s, job.by, -5);
+  release(job); w.truce = false; s.job = null; s.tries++;
+  tell_(w, 'failed', { id: job.id, why });
+}
+const release = job => { for (const p of [...job.cast, ...job.pals]) { p.kept = p.foe = p.friend = false; if (p.state !== 'dead') p.state = 'walk'; } if (job.car) job.car.kept = false; };
+
+// Where the arrow points: a list of spots still to go to.
+function targets(w, s, map) {
+  if (!s.job) { const job = nextJob(s); return job ? [map[RINGS[giver(s, job)]]] : []; }
+  const step = stepOf(s), { job } = s;
+  if (step.do === 'take') return [job.car];
+  if (step.car && typeof step.car === 'string' && w.me.car !== job.car) return [job.car];
+  if (step.do === 'go' || step.do === 'hold') return [map[step.at]];
+  if (step.do === 'rounds') return step.at.filter(p => !job.seen.includes(p)).map(p => map[p]);
+  if (step.do === 'race') return [map[step.at[job.got]]];
+  if (step.do === 'fight') return job.cast.filter(p => p.state !== 'dead');
+  if (step.do === 'trail') return job.cast;
+  if (step.do === 'choose') return step.at.map(p => map[p]);
+  return [];
+}
+const inside = (w, step) => { const { car } = w.me; return !step.car || (car && (step.car === true || car.kind === step.car)); };
+
+// Moves the story on after each tick of the city, from what has just happened (w.events) and where everyone is.
+function follow(w, s, map, dt) {
+  const { me } = w, at = spotOf(w);
+  if (!s.job) return;
+  const { job } = s, step = stepOf(s), happened = w.events.slice();
+  if (happened.some(e => e.what === 'down')) return fail(w, s, 'down');
+  if (job.car?.wreck && (step.do === 'take' || step.car)) return fail(w, s, 'wreck');
+  if (step.clean && w.tally.people > job.from) return fail(w, s, 'dead');
+  if (step.do === 'hold') job.there ||= near(at, map[step.at], 14);                  // its clock starts when you get there
+  if (job.left !== null && (step.do !== 'hold' || job.there)) job.left = Math.max(0, job.left - dt);
+  const late = job.left === 0, stopped = !me.car || speedOf(me.car) < 6;
+  let ok = false;
+  if (step.do === 'take') ok = me.car === job.car;
+  if (step.do === 'go') ok = inside(w, step) && near(at, map[step.at], 8) && stopped;
+  if (step.do === 'rounds') { const here = step.at.find(p => !job.seen.includes(p) && near(at, map[p], 9)); if (here && inside(w, step) && stopped) { job.seen.push(here); tell_(w, 'stop', { left: step.at.length - job.seen.length }); } ok = job.seen.length === step.at.length; }
+  if (step.do === 'race') { if (inside(w, step) && near(at, map[step.at[job.got]], 13)) { job.got++; tell_(w, 'stop', { left: step.at.length - job.got }); } ok = job.got === step.at.length; if (ok) s.won = !late; }
+  if (step.do === 'crash') { job.got += happened.filter(e => e.what === 'crash' && e.mine && e.hard > 7).length; ok = job.got >= step.n; }
+  if (step.do === 'fight') ok = job.cast.every(p => p.state === 'dead');
+  if (step.do === 'shake') ok = wanted(w) === 0;
+  if (step.do === 'hold') {
+    if (!job.there) return;
+    if (!near(at, map[step.at], 26)) { job.seen.push(0); if (job.seen.length * dt > 6) return fail(w, s, 'left'); } else job.seen = [];
+    const due = Math.floor((1 - job.left / step.secs) * step.n * 1.2); while (job.got < Math.min(step.n, due)) { job.got++; const from = map[step.at]; job.cast.push(...band(w, { x: from.x + (job.got % 2 ? 22 : -22), z: from.z }, 1, 4)); }
+    ok = late;
+  }
+  if (step.do === 'trail') {
+    const [p] = job.cast, d = Math.hypot(p.x - at.x, p.z - at.z);
+    if (p.state === 'dead') return fail(w, s, 'lost');
+    job.near = d < 7 || job.near < 0 ? job.near + dt : 0;                  // a few seconds to step back first
+    if (job.near > 1.2) { scare(p, at.x, at.z, 9); return fail(w, s, 'seen'); }
+    if (d > 55) return fail(w, s, 'lost');
+    ok = near(p, p.to, 9);
+  }
+  if (step.do === 'choose') { const k = step.at.findIndex(p => !me.car && near(me, map[p], 3)); if (k >= 0) { s.end = step.ends[k]; ok = true; } }
+  if (!ok) { if (late && !step.soft && step.do !== 'race') fail(w, s, 'time'); return; }
+  if (step.soft) s.late = late;
+  if (step.do === 'fight' || step.do === 'hold') me.hp = 100;                     // they patch you up
+  if (step.crush && me.car) { const car = me.car; Object.assign(me, { car: null, x: at.x + 2.5, z: at.z }); car.gone = true; w.cars = w.cars.filter(c => c !== car); tell_(w, 'crushed', { x: car.x, z: car.z }); }
+  nextStep(w, s, map);
+}
+
+// ---- Glow, music and slow motion -----------------------------------------------------------------
+let composer = null, slow = 0;
+function buildGlow(strength = 0.42, threshold = 0.72) {      // dark themes only: in a light one bloom washes everything out
+  if (!DARK) return;
+  composer = new THREE.EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 }));
+  const bloom = new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), strength, 0.5, threshold), size = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => size(w / 2, h / 2);   // soft anyway, so half the size
+  composer.addPass(new THREE.RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new THREE.OutputPass());
+}
+function fitPixels() {                       // a big window on a dense screen draws at a little less than full density
+  const ratio = sharpness * Math.min(devicePixelRatio, 2, Math.max(0.75, Math.sqrt(4.2e6 / (innerWidth * innerHeight)))); renderer.setPixelRatio(ratio); composer?.setPixelRatio(ratio); composer?.setSize(innerWidth, innerHeight);
+}
+const shadows = moving => { renderer.shadowMap.autoUpdate = false; if (moving) renderer.shadowMap.needsUpdate = true; };
+// A quiet score made as it plays: a drone, a plucked harp wandering a mode, a drum when things are tense.
+const score_ = { bus: null, next: 0, beat: 0, at: 4 };
+function pluck(t, freq, length, volume, type = 'triangle') { const o = _audio.createOscillator(), v = _audio.createGain(); o.type = type; o.frequency.value = freq; v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(volume, t + 0.012); if (type === 'sine') v.gain.linearRampToValueAtTime(0, t + length); else v.gain.exponentialRampToValueAtTime(0.0001, t + length); o.connect(v).connect(score_.bus); o.start(t); o.stop(t + length); }
+function music(root, mode, tense, on) {
+  if (!_audio || _audio.state !== 'running') return;
+  if (!score_.bus) { const bus = score_.bus = _audio.createGain(), echo = _audio.createDelay(1), back = _audio.createGain(); echo.delayTime.value = 0.42; back.gain.value = 0.34; bus.gain.value = 0; bus.connect(speakers()); bus.connect(echo); echo.connect(back).connect(echo); back.connect(speakers()); }
+  const loud = _muted || !on ? 0 : 1; if (loud !== score_.loud) { score_.loud = loud; score_.bus.gain.cancelScheduledValues(0); score_.bus.gain.setTargetAtTime(loud, _audio.currentTime, 0.25); }   // only on a change: a fade restarted every frame never rises
+  if (!loud) { score_.next = 0; return; }
+  const now = _audio.currentTime, pulse = tense ? 0.29 : 0.4; if (score_.next < now) score_.next = now + 0.05;
+  while (score_.next < now + 0.15) {
+    const t = score_.next, b = score_.beat++, note = k => root * 2 ** (Math.floor(k / mode.length) + mode[((k % mode.length) + mode.length) % mode.length] / 12), low = [0, 0, 3, 4][(b >> 4) % 4];
+    if (b % 16 === 0) { pluck(t, note(low) / 2, pulse * 17, 0.1, 'sine'); pluck(t, note(low + 4) / 2, pulse * 17, 0.045, 'sine'); }
+    if (Math.random() < (b % 4 === 0 ? 0.85 : b % 2 ? 0.22 : 0.5)) { score_.at = clamp(score_.at + Math.round((Math.random() - 0.5) * 5), 0, 11); pluck(t, note(score_.at + (b % 16 === 0 ? 0 : low % 2)), 1.3, 0.055); }
+    if (tense && b % 8 % 3 === 0) { const o = _audio.createOscillator(), v = _audio.createGain(); o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.16); v.gain.setValueAtTime(0.16, t); v.gain.exponentialRampToValueAtTime(0.0001, t + 0.2); o.connect(v).connect(score_.bus); o.start(t); o.stop(t + 0.2); }
+    score_.next += pulse;
+  }
+}
+// Draw many still parts as few: everything under a group that shares a material becomes one mesh.
+function fuse(group, keep = new Set()) {
+  group.updateMatrixWorld(true); const home = group.matrixWorld.clone().invert(), sorts = new Map(), gone = [];
+  (function walk(o) { for (const c of o.children) { if (keep.has(c)) continue; if (c.isMesh && !c.isInstancedMesh && c.visible) { const key = `${c.material.uuid}${c.castShadow}`; if (!sorts.has(key)) sorts.set(key, []); sorts.get(key).push(c); gone.push(c); } walk(c); } })(group);
+  const v = new THREE.Vector3(), n = new THREE.Vector3(), m = new THREE.Matrix4(), nm = new THREE.Matrix3(), made = [];
+  for (const meshes of sorts.values()) {
+    const total = meshes.reduce((sum, c) => sum + (c.geometry.index ?? c.geometry.attributes.position).count, 0), at_ = new Float32Array(total * 3), up = new Float32Array(total * 3), uv = new Float32Array(total * 2); let k = 0;
+    for (const c of meshes) {
+      const { position, normal, uv: tex } = c.geometry.attributes, index = c.geometry.index, count = (index ?? position).count; m.multiplyMatrices(home, c.matrixWorld); nm.getNormalMatrix(m); const flip = m.determinant() < 0;
+      for (let i = 0; i < count; i++) { const j = flip ? i - i % 3 + 2 - i % 3 : i, a = index ? index.getX(j) : j; v.fromBufferAttribute(position, a).applyMatrix4(m).toArray(at_, k * 3); n.fromBufferAttribute(normal, a).applyMatrix3(nm).normalize().toArray(up, k * 3); if (tex) { uv[k * 2] = tex.getX(a); uv[k * 2 + 1] = tex.getY(a); } k++; }
+    }
+    const e = new THREE.BufferGeometry(); e.setAttribute('position', new THREE.BufferAttribute(at_, 3)); e.setAttribute('normal', new THREE.BufferAttribute(up, 3)); e.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    const mesh = new THREE.Mesh(e, meshes[0].material); mesh.castShadow = meshes[0].castShadow; mesh.receiveShadow = true; mesh.userData.fused = true; made.push(mesh);
+  }
+  for (const c of gone) c.removeFromParent(); group.add(...made); return group;
+}
+const scrap = group => { scene.remove(group); group.traverse(o => { if (o.userData.fused) o.geometry.dispose(); }); };
+// ---- Drawing, sound and input. What happens is decided in world.js; this shows it. ----------------
+const DARK = PALETTE.mode === 'dark', clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, k) => new THREE.Color(a).lerp(new THREE.Color(b), k), BG = PALETTE.background, FG = PALETTE.foreground;
+const C_ = { tar: mix(BG, FG, DARK ? 0.1 : 0.42), slab: mix(BG, FG, DARK ? 0.3 : 0.2), line: mix(BG, FG, DARK ? 0.75 : 0.02), grass: mix(PALETTE.green, BG, DARK ? 0.62 : 0.42), sea: mix(PALETTE.blue, BG, DARK ? 0.62 : 0.35), yard: mix(PALETTE.orange, BG, DARK ? 0.72 : 0.5) }, css = c => `#${c.getHexString()}`;
+const PAINTS = ['red', 'blue', 'green', 'yellow', 'cyan', 'magenta', 'orange'].map(k => mix(PALETTE[k], DARK ? '#ffffff' : '#000000', 0.06)), CLOTHES = [mix(FG, PALETTE.blue, 0.5), mix(BG, FG, 0.35), mix(PALETTE.orange, FG, 0.2), mix(PALETTE.magenta, FG, 0.45)], SKINS = ['#f0c8a4', '#d29b72', '#9a6545', '#5f3d2a'];
+let w = null, town = null, carViews = new Map(), folk, blots, crateViews, shotViews, sparks = [], rings = [], eye = { x: 0, z: 0, high: 40 }, mapBase, told = 0, hood, meMark;
+const M4 = new THREE.Matrix4(), Q4 = new THREE.Quaternion(), V3 = new THREE.Vector3(), S3 = new THREE.Vector3(1, 1, 1), UP = new THREE.Vector3(0, 1, 0), TINT = new THREE.Color(), hide = new THREE.Matrix4().makeScale(0, 0, 0);
+const place = (x, y, z, turn = 0, sx = 1, sy = sx, sz = sx) => M4.compose(V3.set(x, y, z), Q4.setFromAxisAngle(UP, -turn), S3.set(sx, sy, sz)), std = (color, more = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, ...more });
+
+// The ground, painted once: tar, kerbs, lines, crossings, grass and water.
+function groundPicture(city) {
+  const P = 20, cv = document.createElement('canvas'), c = cv.getContext('2d'); cv.width = W * P; cv.height = H * P; const luck = dice(99);
+  const paint = [C_.sea, C_.tar, C_.slab, C_.slab, C_.grass, C_.yard].map(css);
+  for (let r = 0; r < H; r++) for (let k = 0; k < W; k++) { const t = city.tiles[r * W + k]; c.fillStyle = paint[t]; c.fillRect(k * P, r * P, P, P); if (t === PAVEMENT || t === BUILDING) { c.strokeStyle = css(mix(C_.slab, BG, 0.22)); c.lineWidth = 1; for (const d of [0, P / 2]) { c.strokeRect(k * P + d, r * P, P / 2, P / 2); c.strokeRect(k * P + d, r * P + P / 2, P / 2, P / 2); } } else for (let n = 0; n < 9; n++) { c.fillStyle = css(mix(t === ROAD ? C_.tar : t === PARK ? C_.grass : t === YARD ? C_.yard : C_.sea, luck(2) ? FG : BG, 0.09)); c.fillRect(k * P + luck(P), r * P + luck(P), 1 + luck(t === WATER ? 7 : 2), 1 + luck(2)); } }
+  const line = css(C_.line); c.fillStyle = line;
+  for (let n = 0; n < city.xs.length * city.ys.length; n++) for (const way of [0, 1]) {
+    const m = onward(city, n, way); if (m < 0) continue; const a = crossing(city, n), b = crossing(city, m), k = P / TILE, long = (Math.abs(a.x - b.x) + Math.abs(a.z - b.z)) * k;
+    c.save(); c.translate(a.x * k, a.z * k); if (way) c.rotate(Math.PI / 2);
+    c.globalAlpha = 0.75; for (let d = 2.1 * P; d < long - 2.1 * P; d += 18) c.fillRect(d, -1, 10, 2);
+    c.globalAlpha = 0.6; for (const d of [1.15 * P, long - 1.75 * P]) for (let s = -1.8 * P / 2 - 1; s < 1.8 * P / 2; s += 7) c.fillRect(d, s, 0.6 * P, 3.4); c.restore();
+  }
+  c.globalAlpha = 1; c.strokeStyle = css(mix(C_.slab, FG, 0.35)); c.lineWidth = 2;                 // kerbs
+  for (let r = 1; r < H - 1; r++) for (let k = 1; k < W - 1; k++) if (city.tiles[r * W + k] === ROAD) { c.beginPath(); if (city.tiles[r * W + k - 1] !== ROAD) { c.moveTo(k * P, r * P); c.lineTo(k * P, r * P + P); } if (city.tiles[r * W + k + 1] !== ROAD) { c.moveTo(k * P + P, r * P); c.lineTo(k * P + P, r * P + P); } if (city.tiles[r * W - W + k] !== ROAD) { c.moveTo(k * P, r * P); c.lineTo(k * P + P, r * P); } if (city.tiles[r * W + W + k] !== ROAD) { c.moveTo(k * P, r * P + P); c.lineTo(k * P + P, r * P + P); } c.stroke(); }
+  return cv;
+}
+function buildTown(city) {
+  if (town) { scene.remove(town); town.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.emissiveMap?.dispose(); }); }
+  town = new THREE.Group(); scene.add(town); const pic = groundPicture(city), tex = new THREE.CanvasTexture(pic); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; mapBase = pic;
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(W * TILE, H * TILE).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 })); ground.position.set(W * TILE / 2, 0, H * TILE / 2); ground.receiveShadow = true; town.add(ground);
+  // Walls with lit windows, all houses in one shape; roofs with a rim, a hut and some pipes.
+  const cv = document.createElement('canvas'), lit = document.createElement('canvas'); for (const q of [cv, lit]) { q.width = q.height = 64; } const a = cv.getContext('2d'), b = lit.getContext('2d'); a.fillStyle = '#ffffff'; a.fillRect(0, 0, 64, 64); b.fillStyle = '#000'; b.fillRect(0, 0, 64, 64); for (let k = 0; k < 4; k++) { const x = 6 + k % 2 * 32, y = 8 + (k >> 1) * 32; a.fillStyle = '#48505f'; a.fillRect(x, y, 20, 17); if (k !== 1) { b.fillStyle = k ? '#8a6a30' : '#ffd27a'; b.fillRect(x, y, 20, 17); } }
+  const wrap = q => { const t = new THREE.CanvasTexture(q); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t; }, pos = [], nor = [], uv = [], col = [], roofs = [], tops = [mix(FG, PALETTE.red, 0.45), mix(FG, PALETTE.blue, 0.45), mix(FG, PALETTE.yellow, 0.35), mix(FG, BG, 0.35)].map(c => c.lerp(new THREE.Color(BG), DARK ? 0.45 : 0.15));
+  for (const h of city.buildings) {
+    const x0 = h.x * TILE + 0.3, z0 = h.y * TILE + 0.3, x1 = (h.x + h.w) * TILE - 0.3, z1 = (h.y + h.h) * TILE - 0.3, up = 1.5 + h.tall * 1.5, c = tops[h.look]; h.up = up;
+    for (const [ax, az, bx, bz, nx, nz] of [[x0, z1, x1, z1, 0, 1], [x1, z1, x1, z0, 1, 0], [x1, z0, x0, z0, 0, -1], [x0, z0, x0, z1, -1, 0]]) { const long = Math.round(Math.hypot(bx - ax, bz - az) / 4), t = Math.max(1, Math.round(up / 4)); for (const [x, y, z, u, v] of [[ax, 0, az, 0, 0], [bx, 0, bz, long, 0], [bx, up, bz, long, t], [ax, 0, az, 0, 0], [bx, up, bz, long, t], [ax, up, az, 0, t]]) { pos.push(x, y, z); nor.push(nx, 0, nz); uv.push(u, v); col.push(c.r, c.g, c.b); } }
+    roofs.push([(x0 + x1) / 2, up, (z0 + z1) / 2, x1 - x0, 0.3, z1 - z0, c, 1], [(x0 + x1) / 2, up + 0.25, (z0 + z1) / 2, x1 - x0 - 0.8, 0.3, z1 - z0 - 0.8, c, 0.72]); if (h.w > 2 && h.h > 1) roofs.push([x0 + 2.6, up + 1, z0 + 2.4, 2.4, 1.6, 2, c, 1.15]); if (h.w * h.h > 7) for (const d of [0, 1.6]) roofs.push([x1 - 2 - d, up + 0.7, z1 - 2.2, 1.1, 0.9, 1.6, c, 0.95]);
+  }
+  const walls = new THREE.BufferGeometry(); for (const [k, list, n] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['color', col, 3]]) walls.setAttribute(k, new THREE.Float32BufferAttribute(list, n));
+  const wallsMesh = new THREE.Mesh(walls, new THREE.MeshStandardMaterial({ map: wrap(cv), emissiveMap: wrap(lit), emissive: '#ffffff', emissiveIntensity: DARK ? 0.7 : 0, vertexColors: true, roughness: 0.9 })); wallsMesh.castShadow = wallsMesh.receiveShadow = true; town.add(wallsMesh);
+  const many = (geometry, material, list, cast = true) => { const mesh = new THREE.InstancedMesh(geometry, material, Math.max(1, list.length)); mesh.count = list.length; list.forEach(([x, y, z, sx, sy, sz, color, k = 1], n) => { mesh.setMatrixAt(n, place(x, y, z, 0, sx, sy, sz)); mesh.setColorAt(n, TINT.copy(color).multiplyScalar(k)); }); mesh.castShadow = cast; mesh.receiveShadow = true; mesh.frustumCulled = false; town.add(mesh); return mesh; }, box = new THREE.BoxGeometry(1, 1, 1);
+  many(box, std('#ffffff'), roofs);
+  const trees = [], trunks = [], luck = dice(5), leaf = [mix(PALETTE.green, BG, 0.25), mix(PALETTE.green, PALETTE.yellow, 0.25), mix(PALETTE.green, BG, 0.4)], lamps = [], glows = [];
+  for (const q of city.blocks) if (q.kind === PARK) for (let k = 0; k < q.w * q.h / 2.4; k++) { const x = (q.x + 0.4 + luck(q.w * 10 - 8) / 10) * TILE, z = (q.y + 0.4 + luck(q.h * 10 - 8) / 10) * TILE, s = 2 + luck(16) / 10; trees.push([x, 3.2, z, s, s, s, leaf[luck(3)]], [x + 0.7, 4.3, z - 0.5, s * 0.62, s * 0.62, s * 0.62, leaf[luck(3)], 1.15]); trunks.push([x, 1, z, 0.35, 2.4, 0.35, mix(PALETTE.orange, BG, 0.6)]); }
+  for (const x of city.xs) for (const z of city.ys) if (tileAt(city, (x - 0.5) * TILE, (z - 0.5) * TILE) === PAVEMENT) { const a_ = (x - 0.25) * TILE, b_ = (z - 0.25) * TILE; lamps.push([a_, 2.4, b_, 0.18, 4.8, 0.18, mix(BG, FG, 0.5)], [a_ + 0.7, 4.8, b_ + 0.7, 1.3, 0.14, 0.3, mix(BG, FG, 0.5)]); glows.push([a_ + 1.2, 4.65, b_ + 1.1, 0.5, 0.16, 0.5, new THREE.Color('#ffe2a0')]); }
+  many(new THREE.IcosahedronGeometry(1, 1), std('#ffffff', { flatShading: true }), trees); many(box, std('#ffffff'), trunks); many(box, std('#ffffff'), lamps); many(box, new THREE.MeshBasicMaterial({ color: DARK ? '#ffffff' : '#c8b890' }), glows, false);
+}
+
+// ---- Cars: the painted shell, and everything else on it ------------------------------------------
+const SHAPES_ = {};
+function carShape(kind) {
+  if (SHAPES_[kind]) return SHAPES_[kind]; const { long: L, wide: B } = CARS[kind], boxy = ['van', 'ambulance', 'lorry'].includes(kind), low = kind === 'racer', paint = new THREE.Group(), rest = new THREE.Group(), P = new THREE.MeshBasicMaterial(), glass = new THREE.MeshBasicMaterial(), dark = new THREE.MeshBasicMaterial(), lamp = new THREE.MeshBasicMaterial(), tail = new THREE.MeshBasicMaterial();
+  const slab = (group, m, x, y, z, l, h, b, taper = 1) => { const g = new THREE.BoxGeometry(l, h, b), p = g.attributes.position; if (taper !== 1) for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) { p.setX(i, p.getX(i) * taper); p.setZ(i, p.getZ(i) * (taper + 1) / 2); } g.computeVertexNormals(); const q = new THREE.Mesh(g, m); q.position.set(x, y, z); group.add(q); };
+  const deck = low ? 0.62 : 0.78;
+  slab(paint, P, 0, deck / 2 + 0.22, 0, L, deck - 0.2, B, 0.95);
+  if (kind === 'lorry') { slab(paint, P, L / 2 - 0.95, 1.3, 0, 1.7, 1.5, B * 0.94, 0.92); slab(rest, dark, -0.95, 1.5, 0, L - 2.2, 1.9, B); slab(rest, glass, L / 2 - 0.35, 1.6, 0, 0.5, 0.7, B * 0.86); }
+  else if (boxy) { slab(paint, P, -0.35, 1.35, 0, L - 1, 1.3, B * 0.96, 0.96); slab(rest, glass, L / 2 - 0.9, 1.35, 0, 0.75, 0.7, B * 0.88, 0.8); }
+  else { slab(rest, glass, -0.25, deck + 0.42, 0, L * 0.52, 0.55, B * 0.88, 0.76); slab(paint, P, -0.28, deck + 0.71, 0, L * 0.34, 0.07, B * 0.74); }
+  for (const x of [L * 0.31, -L * 0.31]) for (const s of [-1, 1]) slab(rest, dark, x, 0.32, s * (B / 2 - 0.08), 0.68, 0.64, 0.24);
+  for (const s of [-1, 1]) { slab(rest, lamp, L / 2 - 0.02, 0.6, s * B * 0.34, 0.14, 0.18, 0.4); slab(rest, tail, -L / 2 + 0.02, 0.62, s * B * 0.34, 0.12, 0.16, 0.4); }
+  if (low) slab(paint, P, -L / 2 + 0.25, 1, 0, 0.4, 0.08, B * 0.9); if (kind === 'taxi') slab(rest, lamp, -0.28, deck + 0.86, 0, 0.4, 0.22, 0.8); if (kind === 'ambulance') { slab(rest, tail, -0.6, 2.03, 0, 1.7, 0.05, 0.45); slab(rest, tail, -0.6, 2.03, 0, 0.45, 0.05, 1.7); }
+  if (kind === 'police') slab(rest, dark, L * 0.36, deck + 0.02, 0, L * 0.22, 0.06, B * 0.9);
+  for (const g of [paint, rest]) fuse(g); return SHAPES_[kind] = { paint: paint.children[0].geometry, rest: rest.children.map(m => [m.geometry, [glass, dark, lamp, tail].indexOf(m.material)]) };
+}
+let paints, bits, scorched;
+function carView(car, n) {
+  const { paint, rest } = carShape(car.kind), g = new THREE.Group(), fixed = { taxi: 3, ambulance: 7, police: 8 }[car.kind], shell = new THREE.Mesh(paint, paints[fixed ?? n % 7]); shell.castShadow = true; g.add(shell); for (const [geometry, k] of rest) { const m = new THREE.Mesh(geometry, bits[k]); m.castShadow = k === 1; g.add(m); }
+  if (car.kind === 'police') { g.siren = [-1, 1].map(s => { const m = new THREE.Mesh(BOX, new THREE.MeshBasicMaterial({ color: s < 0 ? PALETTE.red : PALETTE.blue })); m.scale.set(0.4, 0.2, 0.55); m.position.set(-0.25, 1.62, s * 0.35); g.add(m); return m; }); }
+  scene.add(g); return g;
+}
+const BOX = new THREE.BoxGeometry(1, 1, 1);
+const CROWD = 90, PARTS = 7;
+function build() {
+  scene.fog = null; camera.fov = 42; camera.near = 1; camera.far = 220; camera.updateProjectionMatrix();
+  Object.assign(sun.shadow.camera, { left: -62, right: 62, top: 50, bottom: -50, near: 1, far: 160 }); sun.shadow.mapSize.set(2048, 2048); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.04; scene.add(sun.target);
+  paints = [...PAINTS, new THREE.Color('#f2f2ee'), mix(FG, '#ffffff', 0.5)].map(c => std(c, { roughness: 0.35, metalness: 0.15 })); scorched = std('#1b1715'); bits = [std(mix(BG, PALETTE.blue, 0.25), { roughness: 0.15, metalness: 0.4 }), std('#17181c'), new THREE.MeshBasicMaterial({ color: '#fff2c8' }), new THREE.MeshBasicMaterial({ color: mix(PALETTE.red, '#ff0000', 0.4) })];
+  const many = (geometry, material, n) => { const m = new THREE.InstancedMesh(geometry, material, n); m.frustumCulled = false; m.castShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < n; i++) { m.setMatrixAt(i, hide); m.setColorAt(i, TINT.set('#ffffff')); } scene.add(m); return m; };
+  folk = many(new THREE.SphereGeometry(0.5, 14, 10), std('#ffffff'), CROWD * PARTS); blots = many(new THREE.CircleGeometry(1, 18).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.3, transparent: true, opacity: 0.85, depthWrite: false }), 80 * 5); blots.castShadow = false;
+  crateViews = many(new THREE.BoxGeometry(1, 1, 1), std('#ffffff'), 24 * 2); shotViews = many(new THREE.BoxGeometry(1.1, 0.07, 0.07), new THREE.MeshBasicMaterial({ color: '#fff0b0' }), 60); shotViews.castShadow = false;
+  hood = many(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85 }), 260); hood.castShadow = false;
+  meMark = new THREE.Mesh(new THREE.RingGeometry(0.85, 1.05, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: PALETTE.accent, transparent: true, opacity: 0.9 })); scene.add(meMark);
+  buildGlow(0.3, 0.86); $('stars').innerHTML = '<b></b>'.repeat(6); w = newWorld(TOWN); buildTown(w.city); buildTale(); dressTitle(); eye.x = w.me.x; eye.z = w.me.z;
+}
+function resized() { fitPixels(); }
+function reset() { w = newWorld(TOWN); if (!FIXED_SEED) w.roll = dice(1 + Math.floor(random() * 1e9)); openTale(); for (const v of carViews.values()) scene.remove(v); carViews.clear(); sparks = []; rings = []; score = w.money; eye.x = w.me.x; eye.z = w.me.z; }
+function herald(text, seconds = 1.8) { $('herald').textContent = text; $('herald').className = 'show'; clearTimeout(herald.timer); herald.timer = setTimeout(() => { $('herald').className = ''; }, seconds * 1000); }
+
+const near_ = (e, reach = 60) => clamp(1 - Math.hypot(e.x - spotOf(w).x, e.z - spotOf(w).z) / reach, 0, 1);
+function burst(x, y, z, n, color, speed, life, size) { for (let k = 0; k < n && sparks.length < 260; k++) { const a = Math.random() * 6.28, s = speed * (0.3 + Math.random()); sparks.push({ x, y, z, vx: Math.cos(a) * s, vy: speed * Math.random() * 0.9, vz: Math.sin(a) * s, t: 0, life: life * (0.6 + Math.random() * 0.7), color, size }); } }
+function show_(e) {
+  showTale(e); const v = near_(e), red = mix(PALETTE.red, '#a00000', 0.55);
+  if (e.what === 'earn') { score = w.money; const d = document.createElement('div'); d.className = 'pay'; d.textContent = `+${e.much}`; const p = V3.set(e.x, 2, e.z).project(camera); d.style.left = `${(p.x + 1) * 50}%`; d.style.top = `${(1 - p.y) * 50}%`; document.body.append(d); setTimeout(() => d.remove(), 900); }
+  if (e.what === 'dead') { burst(e.x, 0.8, e.z, 14, red, 5, 0.6, 0.16); noise(0.12, 420, 0.35 * v); }
+  if (e.what === 'hit' || e.what === 'thump') { burst(e.x, 1, e.z, 5, red, 3, 0.4, 0.12); noise(0.07, 500, 0.25 * v); }
+  if (e.what === 'clang' || e.what === 'chip') { burst(e.x, 1, e.z, 4, new THREE.Color('#ffe9a8'), 5, 0.25, 0.08); sound(900, 0.04, 'square', 500, 0.05 * v); }
+  if (e.what === 'crash') { burst(e.x, 0.8, e.z, Math.min(16, e.hard), new THREE.Color('#ffd98a'), 6, 0.35, 0.1); noise(0.12 + e.hard * 0.01, 700, Math.min(0.6, e.hard / 30) * v); if (e.mine && !calm()) shake = Math.min(0.6, e.hard / 40); }
+  if (e.what === 'shot') { noise(e.gun === 'scatter' ? 0.2 : 0.07, e.gun === 'scatter' ? 700 : 1600, 0.3 * v); }
+  if (e.what === 'blast') { rings.push({ x: e.x, z: e.z, t: 0 }); burst(e.x, 1, e.z, 46, new THREE.Color('#ffb347'), 13, 0.7, 0.55); burst(e.x, 1.5, e.z, 26, new THREE.Color('#4a4038'), 6, 1.6, 0.9); noise(0.9, 240, 0.9 * v); if (!calm()) shake = 0.9 * v; }
+  if (e.what === 'in') { herald(say(e.kind)); tell(say(e.kind)); sound(180, 0.08, 'square', 120, 0.08); } if (e.what === 'out' || e.what === 'thrown') sound(150, 0.07, 'square', 100, 0.07);
+  if (e.what === 'crate') { herald(say(e.kind)); tell(say(e.kind)); sound(520, 0.1, 'triangle', 1040, 0.16); }
+  if (e.what === 'down') { herald(say(e.how), 3); urge(say(e.how)); sound(220, 0.7, 'sawtooth', 60, 0.16); }
+}
+
+let aimed = 0;
+function update(dt) {
+  if (tellTale(dt)) return;
+  const { me } = w, dx = (isHeld('right') ? 1 : 0) - (isHeld('left') ? 1 : 0), dy = (isHeld('down') ? 1 : 0) - (isHeld('up') ? 1 : 0), clicked = wasClicked(0); if (clicked) aimed = 0.25; aimed = Math.max(0, aimed - dt);
+  let aim = null; if (!me.car && aimed) { const p = pickPlane(1); if (p) aim = Math.atan2(p.z - me.z, p.x - me.x); }
+  if (wasPressed('door')) { if (phone()) startJob(w, tale, spots); else if (!door(w)) sound(140, 0.06, 'triangle', 100, 0.1); } if (wasPressed('swap')) { const have = Object.keys(GUNS).filter(k => me.ammo[k] > 0); if (have.length) { me.gun = have[(have.indexOf(me.gun) + 1) % have.length]; sound(400, 0.04, 'square', 500, 0.05); } }
+  if (wasPressed('info')) urge(say('stands', { hp: Math.ceil(me.hp), n: w.money, w: wanted(w), todo: todo() }));
+  tick(w, me.car ? { gas: -dy, steer: dx, hand: isHeld('action'), shoot: isHeld('fire'), aim: null } : { x: dx, y: dy, shoot: isHeld('action') || isHeld('fire') || aimed > 0, aim }, dt); follow(w, tale, spots, dt);
+  const happened = w.events.splice(0); for (const e of happened) show_(e);
+}
+
+function draw(dt) {
+  if (!w) return; const { me } = w, at = spotOf(w), fast = me.car ? speedOf(me.car) : 0; document.body.classList.toggle('playing', state === 'playing');
+  const goals = drawTale(dt), ease = (a, b, k) => THREE.MathUtils.damp(a, b, k, dt), lead = me.car ? 0.75 : 0;
+  eye.x = ease(eye.x, at.x + (me.car?.vx ?? 0) * lead, 3.5); eye.z = ease(eye.z, at.z + (me.car?.vz ?? 0) * lead * 0.8, 3.5); eye.high = ease(eye.high, 34 + fast * 0.75, 1.6);
+  camera.position.set(eye.x, eye.high, eye.z + eye.high * 0.2); camera.up.set(0, 1, 0); camera.lookAt(eye.x, 0, eye.z); sun.position.set(eye.x - 26, 70, eye.z + 20); sun.target.position.set(eye.x, 0, eye.z);
+  // Cars
+  const here = new Set(w.cars); for (const [c, v] of carViews) if (!here.has(c)) { scene.remove(v); carViews.delete(c); }
+  w.cars.forEach((c, n) => { let v = carViews.get(c); if (!v) carViews.set(c, v = carView(c, Math.floor(c.x * 7 + c.z * 3))); v.position.set(c.x, 0, c.z); v.rotation.y = -c.angle; if (c.coat && v.coat !== c.coat) { v.coat = c.coat; v.children[0].material = paints[(n + c.coat * 3) % 7]; } if (c.wreck && !v.burnt) { v.burnt = true; v.traverse(o => { if (o.isMesh) o.material = scorched; }); } if (v.siren && !c.wreck) { const on = wanted(w) && Math.floor(w.time * 5) % 2; v.siren[0].visible = !wanted(w) || on; v.siren[1].visible = !wanted(w) || !on; } if (state === 'playing' && (c.burning || c.hp < CARS[c.kind].hp * 0.35 && !c.wreck) && Math.random() < dt * (c.burning ? 40 : 10)) sparks.length < 230 && sparks.push({ x: c.x + Math.cos(c.angle) * 1.3, y: 1.1, z: c.z + Math.sin(c.angle) * 1.3, vx: Math.random() - 0.5, vy: 3, vz: Math.random() - 0.5, t: 0, life: 0.8, color: c.burning ? new THREE.Color('#ff9a3c') : new THREE.Color('#555555'), size: 0.4 }); });
+  // People: shoulders, head, two arms, two legs and, for pensioners, a stick
+  const all = me.car || me.down && me.end === 'held' ? w.people : [{ ...me, look: 9, state: me.down ? 'dead' : isHeld('left') || isHeld('right') || isHeld('up') || isHeld('down') ? 'flee' : 'stand', mine: true }, ...w.people]; let n = 0;
+  const part = (p, f, y, s, sx, sy, sz, color) => { const c = Math.cos(p.angle), q = Math.sin(p.angle); folk.setMatrixAt(n, place(p.x + c * f - q * s, y, p.z + q * f + c * s, p.angle, sx, sy, sz)); folk.setColorAt(n++, color); };
+  for (const p of all.slice(0, CROWD)) {
+    const cloth = p.mine ? TINT_ME : p.cop ? TINT_COP : p.foe ? TINT_FOE : p.friend ? TINT_PAL : p.to ? TINT_LEG : CLOTHES[p.look], skin = SKIN_[Math.abs(Math.floor(p.hp + (p.tone ??= Math.floor(Math.random() * 4)))) % 4 ? p.tone : 0], old = p.look === 3, swing = p.state === 'dead' || p.state === 'stand' ? 0 : Math.sin(w.time * (p.state === 'walk' ? 7 : 14) + p.tone * 2) * (p.state === 'walk' ? 0.22 : 0.42);
+    if (p.state === 'dead') { part(p, 0, 0.25, 0, 1.1, 0.42, 0.7, cloth); part(p, 0.72, 0.25, 0.05, 0.42, 0.42, 0.42, skin); part(p, 0.25, 0.15, 0.6, 0.7, 0.22, 0.22, cloth); part(p, 0.3, 0.15, -0.55, 0.3, 0.22, 0.75, cloth); part(p, -0.75, 0.18, 0.25, 0.9, 0.24, 0.26, TINT_LEG); part(p, -0.7, 0.18, -0.3, 0.85, 0.24, 0.26, TINT_LEG); continue; }
+    part(p, 0, 1.2, 0, 0.55, 0.95, 0.98, cloth); part(p, 0.05, 1.82, 0, 0.5, 0.52, 0.48, old ? TINT_GREY : skin); const armed = p.mine && me.gun || p.cop || p.foe || p.friend; part(p, armed ? 0.5 : swing, 1.15, 0.5, armed ? 0.75 : 0.3, 0.3, 0.26, armed ? TINT_LEG : skin); part(p, -swing, 1.1, -0.5, 0.3, 0.5, 0.26, skin); part(p, swing * 1.1, 0.4, -0.2, 0.42, 0.75, 0.3, TINT_LEG); part(p, -swing * 1.1, 0.4, 0.2, 0.42, 0.75, 0.3, TINT_LEG); if (old) part(p, 0.55, 0.7, 0.45, 0.12, 1.4, 0.12, TINT_LEG);
+  }
+  for (let k = n; k < CROWD * PARTS; k++) folk.setMatrixAt(k, hide); folk.instanceMatrix.needsUpdate = folk.instanceColor.needsUpdate = true;
+  n = 0; for (const b of w.blood) { const r = Math.min(1, (w.time - b.at) * 1.5 + 0.2); for (let k = 0; k < 5; k++) { const a = b.x * 9 + k * 2.4, d = k ? 0.6 + k * 0.22 : 0; blots.setMatrixAt(n, place(b.x + Math.cos(a) * d * r, 0.03 + n * 0.00008, b.z + Math.sin(a) * d * r, 0, (k ? 0.45 - k * 0.05 : 0.95) * r)); blots.setColorAt(n++, TINT_BLOOD); } } for (; n < 400; n++) blots.setMatrixAt(n, hide); blots.instanceMatrix.needsUpdate = blots.instanceColor.needsUpdate = true;
+  n = 0; for (const c of w.crates) { const s = c.back ? 0 : 1, y = 0.8 + (calm() ? 0 : Math.sin(w.time * 3 + c.x) * 0.12), tint = { health: PALETTE.red, armour: PALETTE.cyan }[c.what] ?? PALETTE.yellow, a = calm() ? 0 : w.time; crateViews.setMatrixAt(n, place(c.x, y, c.z, a, 1.1 * s, 0.9 * s, 1.1 * s)); crateViews.setColorAt(n++, TINT.set(tint)); crateViews.setMatrixAt(n, place(c.x, y, c.z, a, 1.16 * s, 0.94 * s, 0.3 * s)); crateViews.setColorAt(n++, TINT.set('#ffffff')); } crateViews.instanceMatrix.needsUpdate = crateViews.instanceColor.needsUpdate = true;
+  for (n = 0; n < 60; n++) { const s = w.shots[n]; shotViews.setMatrixAt(n, s ? place(s.x, 1.1, s.z, Math.atan2(s.dz, s.dx)) : hide); } shotViews.instanceMatrix.needsUpdate = true;
+  if (state === 'playing') { for (const s of sparks) { s.t += dt; s.x += s.vx * dt; s.y = Math.max(0.05, s.y + s.vy * dt); s.z += s.vz * dt; s.vy -= 9 * dt; s.vx *= 1 - dt; s.vz *= 1 - dt; } sparks = sparks.filter(s => s.t < s.life); }
+  for (n = 0; n < 260; n++) { const s = sparks[n]; if (s) { const k = s.size * (1 - s.t / s.life * 0.7); hood.setMatrixAt(n, place(s.x, s.y, s.z, s.t * 5, k)); hood.setColorAt(n, s.color); } else hood.setMatrixAt(n, hide); } hood.instanceMatrix.needsUpdate = hood.instanceColor.needsUpdate = true;
+  meMark.visible = !me.car && !me.down; meMark.position.set(me.x, 0.06, me.z);
+  // Words and dials
+  put_('odds', say('odds', { n: w.odds })); [...$('stars').children].forEach((b, k) => b.classList.toggle('on', k < wanted(w))); $('hp').style.width = `${me.hp}%`; $('vest').style.width = `${me.armour}%`; put_('gun', me.gun ? `${say(me.gun)} ${me.ammo[me.gun]}` : say('bare'));
+  const by = !me.car && !me.down && w.cars.some(c => !c.wreck && Math.hypot(c.x - me.x, c.z - me.z) < CARS[c.kind].long / 2 + 1.4); tip_(state !== 'playing' || card ? '' : phone() ? 'tipPhone' : by ? 'tipDoor' : '');
+  if (wanted(w) !== told) { told = wanted(w); tell(say('wantedNow', { n: told })); }
+  const c = $('map').getContext('2d'), k = 20 / TILE; c.save(); c.clearRect(0, 0, 180, 180); c.translate(90, 90); c.scale(0.19, 0.19); c.drawImage(mapBase, -at.x * k, -at.z * k); c.fillStyle = css(mix(C_.slab, BG, 0.45)); for (const h of w.city.buildings) c.fillRect((h.x * TILE - at.x) * k, (h.y * TILE - at.z) * k, h.w * 20, h.h * 20); c.restore();
+  const dot = (o, color, r) => { c.fillStyle = color; c.beginPath(); c.arc(90 + (o.x - at.x) * k * 0.19, 90 + (o.z - at.z) * k * 0.19, r, 0, 7); c.fill(); }; for (const q of w.crates) if (!q.back) dot(q, PALETTE.yellow, 2.5); for (const q of w.police) dot(q.car, PALETTE.blue, 4); for (const q of w.sprays) if (!q.back) dot(q, PALETTE.magenta, 3.5); for (const q of w.people) if (q.foe && q.state !== 'dead') dot(q, PALETTE.red, 3);
+  for (const q of goals) { const x = (q.x - at.x) * k * 0.19, z = (q.z - at.z) * k * 0.19, r = Math.max(1, Math.max(Math.abs(x), Math.abs(z)) / 82); c.fillStyle = PALETTE.yellow; c.strokeStyle = BG; c.lineWidth = 2; c.fillRect(90 + x / r - 5, 90 + z / r - 5, 10, 10); c.strokeRect(90 + x / r - 5, 90 + z / r - 5, 10, 10); } dot(at, PALETTE.accent, 5);
+}
+let tipNow = null; function tip_(key) { if (key === tipNow) return; tipNow = key; if (key) fill($('tip'), key); else $('tip').textContent = ''; }
+const TINT_FOE = mix(PALETTE.red, BG, 0.15), TINT_PAL = mix(PALETTE.green, BG, 0.1), TINT_ME = new THREE.Color(PALETTE.accent), TINT_COP = mix(PALETTE.blue, '#101830', 0.55), TINT_LEG = new THREE.Color('#23252e'), TINT_GREY = new THREE.Color('#e6e6e6'), TINT_BLOOD = mix(PALETTE.red, '#7a0008', 0.7), SKIN_ = SKINS.map(c => new THREE.Color(c));
+// ---- The story on screen: phones, cards, the arrow, what to do now, saving and the endings --------
+// The rules are in story.js. While a card is open the city waits, so there is time to read it.
+let tale = newStory(), spots, card = null, after = [], ringIn = 0, radioIn = 0, radioSays = '', arrow, beams = [], fresh_ = false, lastCount = 0;
+const kept = () => FIXED_SEED ? null : saved.get('state', null);
+function keepTale() { if (FIXED_SEED) return; const { done, respect, late, won, tries } = tale; saved.set('state', { done, respect, late, won, tries, odds: w.odds, money: w.money }); }
+function openTale() {
+  const old = fresh_ ? null : kept(); fresh_ = false; tale = newStory(); card = null; after = []; radioIn = 0; $('card').hidden = true; put_('radio', '');
+  if (old) { const { odds, money, ...story } = old; Object.assign(tale, story, { job: null, end: null }); w.odds = odds; w.money = money; }
+}
+// A drawing painted on the ground.
+function decal(at, wide, deep, paint) {
+  const cv = document.createElement('canvas'); cv.width = wide * 32; cv.height = deep * 32; paint(cv.getContext('2d'), cv.width, cv.height); const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(wide, deep).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map, transparent: true, roughness: 0.9 })); m.position.set(at.x, 0.05, at.z); m.receiveShadow = true; scene.add(m);
+}
+function buildTale() {
+  spots = places(w.city);
+  for (const s of w.sprays) decal(s, 8, 4, (c, a, b) => { ['red', 'yellow', 'green', 'blue', 'magenta'].forEach((k, n) => { c.fillStyle = PALETTE[k]; c.fillRect(a * n / 5, 0, a / 5 + 1, b); }); c.fillStyle = css(C_.tar); c.fillRect(8, 8, a - 16, b - 16); c.fillStyle = css(C_.line); c.beginPath(); c.moveTo(a / 2, 18); c.quadraticCurveTo(a / 2 + 34, b * 0.62, a / 2, b - 20); c.quadraticCurveTo(a / 2 - 34, b * 0.62, a / 2, 18); c.fill(); });
+  decal(spots.yard, 6, 6, (c, a, b) => { c.fillStyle = '#1c1c1c'; c.fillRect(0, 0, a, b); c.strokeStyle = PALETTE.yellow; c.lineWidth = 14; for (let k = -b; k < a; k += 40) { c.beginPath(); c.moveTo(k, b); c.lineTo(k + b, 0); c.stroke(); } c.fillStyle = css(C_.tar); c.fillRect(20, 20, a - 40, b - 40); });
+  // Phone boxes: a red frame with a lit pane, one for each caller.
+  const frame = std(mix(PALETTE.red, '#7a0008', 0.25)), pane = new THREE.MeshBasicMaterial({ color: mix(PALETTE.yellow, '#ffffff', 0.55), transparent: true, opacity: 0.8 });
+  for (const name of new Set(Object.values(RINGS))) { const g = new THREE.Group(), bit = (m, y, a, b, c) => { const q = new THREE.Mesh(BOX, m); q.position.y = y; q.scale.set(a, b, c); q.castShadow = true; g.add(q); }; bit(frame, 0.12, 1.5, 0.24, 1.5); bit(pane, 1.4, 1.1, 2.3, 1.1); bit(frame, 2.75, 1.5, 0.35, 1.5); for (const x of [-0.62, 0.62]) for (const z of [-0.62, 0.62]) { const q = new THREE.Mesh(BOX, frame); q.scale.set(0.18, 2.6, 0.18); q.position.set(x, 1.4, z); q.castShadow = true; g.add(q); } g.position.set(spots[name].x + 1.3, 0, spots[name].z + 1.3); scene.add(g); }
+  const shape = new THREE.Shape(); shape.moveTo(1.5, 0); shape.lineTo(-0.7, 1.05); shape.lineTo(-0.2, 0); shape.lineTo(-0.7, -1.05); shape.closePath();
+  arrow = new THREE.Group(); const flat = (size, color, y) => { const m = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true })); m.scale.setScalar(size); m.renderOrder = 9 + y; arrow.add(m); }; flat(1.35, BG, 0); flat(1, PALETTE.yellow, 1); scene.add(arrow);
+  const tube = new THREE.CylinderGeometry(1, 1, 1, 28, 1, true); for (let k = 0; k < 8; k++) { const m = new THREE.Mesh(tube, new THREE.MeshBasicMaterial({ color: PALETTE.yellow, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false })); m.visible = false; scene.add(m); beams.push(m); }
+}
+function openCard(name, who, text, then) { card = { age: 0, then }; put_('card-name', name); put_('card-who', who); put_('card-text', text); $('card').hidden = false; urge(`${name}. ${who ? `${who}: ` : ''}${text}`); }
+function closeCard() { const { then } = card; card = null; $('card').hidden = true; sound(700, 0.05, 'triangle', 500, 0.08); then?.(); }
+const clock_ = s => `${Math.floor(s / 60)}:${String(Math.ceil(s) % 60 === 0 && s % 60 ? 59 : Math.floor(s % 60)).padStart(2, '0')}`;
+const todo = () => tale.job ? say(`s_${tale.job.id}${tale.job.step}`) : nextJob(tale) ? say('ringing') : '';
+const phone = () => !tale.job && !tale.end && !w.me.car && !w.me.down && nextJob(tale) && Math.hypot(w.me.x - targets(w, tale, spots)[0].x, w.me.z - targets(w, tale, spots)[0].z) < 3;
+function ending() {
+  const lines = [say(`t_${tale.end}`)]; if (tale.end === 'settle') lines.push(say(tale.respect.magpies >= 0 ? 'ines' : 'noInes')); lines.push(say(tale.late ? 'wasLate' : 'wasQuick'));
+  score = w.money; saved.remove('state'); endRound(true, { title: say(`e_${tale.end}`), detail: lines.join(' ') }); urge(`${say(`e_${tale.end}`)}. ${lines.join(' ')}`);
+}
+function showTale(e) {
+  if (e.what === 'job') { const name = say(`j_${e.id}`); log('info', 'job', e.id); openCard(name, say(e.by), say(`b_${e.id}`)); }
+  if (e.what === 'step' && !card) { const text = todo(); tell(text); sound(620, 0.09, 'triangle', 930, 0.12); }
+  if (e.what === 'stop') { if (e.left) herald(say('stops', { n: e.left })); sound(740, 0.12, 'triangle', 1100, 0.16); }
+  if (e.what === 'crushed') { herald(say('crushed'), 3); tell(say('crushed')); noise(0.8, 0.6, 300); if (!calm()) shake = 0.4; }
+  if (e.what === 'spray') { herald(say('sprayed'), 3); tell(say('sprayed')); noise(0.6, 0.25, 5000); }
+  if (e.what === 'failed') { log('info', 'failed', { id: e.id, why: e.why }); herald(`${say('failed')}: ${say(`f_${e.why}`)}`, 4); tell(`${say('failed')}: ${say(`f_${e.why}`)}`); sound(300, 0.5, 'sawtooth', 90, 0.12); keepTale(); }
+  if (e.what === 'done') {
+    log('info', 'done', { id: e.id, odds: w.odds, money: w.money }); [523, 659, 784].forEach((f, k) => setTimeout(() => sound(f, 0.25, 'triangle', f, 0.14), k * 110)); score = w.money; keepTale();
+    openCard(`${say('done')}: ${say(`j_${e.id}`)}`, '', say(`d_${e.id}`), tale.end ? ending : () => { radioSays = say(`r_${e.id}`); radioIn = 2.5; tell(say('odds', { n: w.odds })); });
+  }
+  if (e.what === 'down') { keepTale(); tell(say('settled')); }
+}
+// One step of the story. Returns true while a card holds the city still.
+function tellTale(dt) {
+  if (card) { card.age += dt; if (card.age > 0.4 && (wasPressed('action') || wasPressed('door') || wasPressed('fire') || wasClicked(0))) closeCard(); return true; }
+  if (radioIn > 0) { radioIn -= dt; if (radioIn <= 0) { if ($('radio').textContent) { put_('radio', ''); radioIn = 0; } else { put_('radio', radioSays); tell(radioSays); radioIn = 9; noise(0.25, 0.08, 3000); } } }
+  if (!tale.job && nextJob(tale) && (ringIn -= dt) <= 0) { ringIn = 2.6; const v = near_(targets(w, tale, spots)[0], 90); if (v > 0) for (let k = 0; k < 8; k++) setTimeout(() => sound(k % 2 ? 1150 : 920, 0.05, 'triangle', k % 2 ? 1150 : 920, 0.1 * v), k * 55); }
+  const left = tale.job?.left; if (left && left < 10 && Math.ceil(left) !== lastCount) { lastCount = Math.ceil(left); sound(880, 0.05, 'square', 880, 0.06); }
+  return false;
+}
+function drawTale(dt) {
+  const list = card || state === 'over' || state === 'won' ? [] : targets(w, tale, spots), at = spotOf(w), { job } = tale;
+  put_('todo-text', todo()); put_('todo-time', job?.left != null ? clock_(job.left) : '');
+  $('todo-time').classList.toggle('late', job?.left != null && job.left < 10);
+  if (state === 'paused') put_('standing', `${say('respect')}: ${FACTIONS.map(f => `${say(f)} ${tale.respect[f]}`).join(' · ')}`);
+  beams.forEach((m, k) => { const o = list[k]; m.visible = !!o; if (!o) return; const live = o.state !== undefined || o.kind !== undefined, r = live ? 2.6 : 2.2, up = calm() ? 0 : Math.sin(w.time * 3 + k) * 0.25; m.position.set(o.x, (live ? 1.6 : 3) + up * 0.4, o.z); m.scale.set(r, live ? 3.2 : 6, r); m.material.color.set(o.foe ? PALETTE.red : PALETTE.yellow); m.material.opacity = 0.3 + up * 0.2; });
+  const to = list.slice().sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z))[0], far = to ? Math.hypot(to.x - at.x, to.z - at.z) : 0; arrow.visible = far > 9;
+  if (arrow.visible) { const a = Math.atan2(to.z - at.z, to.x - at.x), r = w.me.car ? 5.5 : 3.6; arrow.position.set(at.x + Math.cos(a) * r, 2.2, at.z + Math.sin(a) * r); arrow.rotation.y = -a; }
+  return list;
+}
+function screenInput(code) { if (state === 'title' && code === 'n') { fresh_ = true; startRound(); return true; } return false; }
+function dressTitle() { const old = kept(); $('begin').hidden = !!old; $('resume').hidden = $('fresh').hidden = !old; }
+$('fresh').onclick = () => { fresh_ = true; startRound(); };
+// =============================================================================
+// THE FRAME, PART TWO: screens, rounds and the loop. The same in every one of these games.
+// =============================================================================
+$('best').textContent = best === null ? '—' : formatScore(best);
+
+function show(next) {
+  if (state !== next) log('info', 'screen', next);
+  state = next;
+  for (const id of SCREENS) $(id).classList.toggle('show', id === next || (id === 'over' && next === 'won'));
+  _attend();
+}
+
+function startRound() {
+  reset(); log('info', 'round', { seed: FIXED_SEED });
+  _stepPressed.clear();               // the key that started the round is not its first move
+  _stepClicks.clear();
+  show('playing');
+  sound(440, 0.12, 'square', 880);
+}
+
+function endRound(won, { title, detail } = {}) {
+  if (state !== 'playing') return;
+  // A first round that scored nothing sets no best worth cheering.
+  const isBest = BEST_IS === 'lower' ? won && (best === null || score < best) : score > (best ?? 0);
+  if (isBest) { best = score; saved.set(typeof bestKey === 'function' ? bestKey() : 'best', best); $('best').textContent = formatScore(best); }
+  $('over-title').textContent = title;
+  $('over-detail').textContent = detail;
+  $('over-best').textContent = isBest ? say('newBest') : '';
+  log('info', 'ended', { won, title, score }); _keepLog();
+  show(won ? 'won' : 'over');
+}
+
+for (const line of document.querySelectorAll('.leave')) line.hidden = history.length <= 1;
+
+// The loop: keys → fixed-step simulation → draw → render. Game rules never run in draw.
+const STEP = 1 / 120, _clock = new THREE.Clock();
+let _accumulator = 0;
+
+function frame() {
+  const dt = Math.min(_clock.getDelta(), 0.1);       // a hidden window must not leap ahead
+  try { _frame(dt); } catch (error) { _failed(error); }
+}
+let _rest = 0;
+function _frame(dt) {
+  _readPad();
+
+  if (wasPressed('mute')) { _muted = !_muted; saved.set('muted', _muted); }
+  if (state === 'help') {
+    if (_pressed.size || wasClicked(0)) show(_helpFrom);
+  } else if (state === 'options') {
+    if (wasPressed('pause') || wasPressed('options')) closeOptions();
+  } else if (wasPressed('options') && state !== 'playing') {
+    openOptions();
+  } else if (wasPressed('help') && state !== 'playing') {
+    _helpFrom = state;
+    show('help');
+  } else if ((state === 'title' || state === 'over' || state === 'won') && wasPressed('pause') && history.length > 1) {
+    history.back();                                      // back to Game Vibes, which opened the game
+  } else if (state === 'title' || state === 'over' || state === 'won') {
+    const kept = typeof screenInput === 'function' && [..._pressed].some(key => screenInput(key));
+    if (!kept && (wasPressed('action') || wasClicked(0))) startRound();
+  } else if (state === 'paused') {
+    if (wasPressed('pause')) show('playing');
+    else if (wasPressed('leave') && history.length > 1) history.back();   // back to Game Vibes, mid-round
+    else if (typeof pausedInput === 'function') for (const key of _pressed) pausedInput(key);
+  } else if (wasPressed('pause')) {
+    show('paused');
+  } else {
+    _accumulator += dt;
+    for (let steps = 0; _accumulator >= STEP && steps < 12 && state === 'playing'; steps++) {
+      _inStep = true;
+      update(STEP);
+      _inStep = false;
+      _stepPressed.clear();
+      _stepClicks.clear();
+      _accumulator -= STEP;
+    }
+  }
+  if (state !== 'playing') { _accumulator = 0; _stepPressed.clear(); _stepClicks.clear(); }
+  _pressed.clear();
+  _clicks.clear();
+
+  if (typeof draw === 'function') draw(dt, _accumulator / STEP);
+  _announce(dt);
+  const points = formatScore(score); if ($('score').textContent !== points) $('score').textContent = points;
+  _sharpen(dt);
+  shake = Math.max(0, shake - dt);
+  // Nothing moves behind a still screen, so it needs few pictures; and half as many while a board only waits.
+  const still = ['paused', 'help', 'options'].includes(state), easy = typeof resting === 'function' && resting();
+  _rest += dt;
+  if (_rest < (still ? 0.1 : easy ? 0.03 : 0)) return;
+  _rest = 0;
+  const rattle = calm() ? 0 : shake, shakeX = (Math.random() - 0.5) * rattle, shakeY = (Math.random() - 0.5) * rattle;
+  camera.position.x += shakeX;
+  camera.position.y += shakeY;
+  if (composer && comfort.glow) composer.render(); else renderer.render(scene, camera);
+  camera.position.x -= shakeX;
+  camera.position.y -= shakeY;
+}
+
+build();
+if (typeof resized === 'function') resized();
+reset();
+_attend();
+renderer.setAnimationLoop(frame);
+</script>
+</body>
+</html>

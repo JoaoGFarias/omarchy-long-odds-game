@@ -1,0 +1,123 @@
+// How cars move, slide, crash and break. No drawing in here. Metres, seconds and radians; angle 0 looks east, and
+// angles grow clockwise as seen from above. A car is { kind, x, z, angle, vx, vz, spin, hp, ... }.
+// build.mjs puts this file into index.html without the word `export`.
+import { BUILDING, WATER, TILE, tileAt } from './city.js';
+
+// push: how hard it pulls away. top: its top speed. grip: how fast it stops sliding sideways. heavy: its weight.
+export const CARS = {
+  runabout: { long: 3.8, wide: 1.8, push: 11, top: 24, grip: 7, turn: 2.6, heavy: 1, hp: 60 },
+  saloon: { long: 4.5, wide: 1.9, push: 12, top: 28, grip: 6, turn: 2.4, heavy: 1.3, hp: 80 },
+  taxi: { long: 4.5, wide: 1.9, push: 13, top: 29, grip: 6, turn: 2.5, heavy: 1.3, hp: 85 },
+  racer: { long: 4.4, wide: 2, push: 19, top: 40, grip: 6.5, turn: 2.7, heavy: 1.2, hp: 70 },
+  van: { long: 5, wide: 2.1, push: 9, top: 24, grip: 5, turn: 2.1, heavy: 2, hp: 110 },
+  ambulance: { long: 5.4, wide: 2.2, push: 13, top: 31, grip: 6, turn: 2.3, heavy: 2, hp: 120 },
+  lorry: { long: 7, wide: 2.4, push: 7, top: 20, grip: 4.5, turn: 1.6, heavy: 4, hp: 180 },
+  police: { long: 4.6, wide: 1.9, push: 16, top: 34, grip: 7, turn: 2.6, heavy: 1.4, hp: 100 },
+};
+export const newCar = (kind, x, z, angle) => ({ kind, x, z, angle, vx: 0, vz: 0, spin: 0, hp: CARS[kind].hp, burning: 0, wreck: false });
+export const speedOf = car => Math.hypot(car.vx, car.vz);
+// How fast it goes the way it points: negative when it goes backwards.
+export const ahead = car => car.vx * Math.cos(car.angle) + car.vz * Math.sin(car.angle);
+export const FUSE = 4;                       // seconds from catching fire to blowing up
+
+// One step. gas -1..1 (against the way it goes, it brakes), steer -1..1, hand: the handbrake.
+export function drive(car, { gas = 0, steer = 0, hand = false }, dt) {
+  const k = CARS[car.kind], cos = Math.cos(car.angle), sin = Math.sin(car.angle);
+  let along = car.vx * cos + car.vz * sin, side = car.vz * cos - car.vx * sin;
+  const braking = gas && along && Math.sign(gas) !== Math.sign(along) && Math.abs(along) > 0.5;
+  if (!car.wreck) along += gas * (braking ? 26 : k.push * Math.max(0, 1 - Math.abs(along) / (gas > 0 ? k.top : k.top * 0.35))) * dt;
+  along *= Math.exp(-(car.wreck ? 3 : hand ? 1.6 : gas ? 0.02 : 0.5) * dt);
+  side *= Math.exp(-(hand ? k.grip * 0.22 : k.grip) * dt);
+  // It turns as it rolls: hardly at a crawl, most at town speed, and less when fast.
+  const pace = Math.abs(along), want = car.wreck ? 0 : steer * k.turn * Math.min(1, pace / 6) * (1 - 0.45 * Math.min(1, pace / k.top)) * Math.sign(along) * (hand ? 1.35 : 1);
+  car.spin += (want - car.spin) * (1 - Math.exp(-10 * dt));
+  car.vx = along * cos - side * sin; car.vz = along * sin + side * cos;
+  car.angle += car.spin * dt;
+  car.x += car.vx * dt; car.z += car.vz * dt;
+}
+
+// Three circles along a car stand for its body.
+export function circles(car) {
+  const { long, wide } = CARS[car.kind], r = wide / 2, reach = long / 2 - r, cos = Math.cos(car.angle), sin = Math.sin(car.angle);
+  return [reach, 0, -reach].map(d => ({ x: car.x + cos * d, z: car.z + sin * d, r }));
+}
+// A push at a point, which also turns the car.
+function shove(car, x, z, px, pz) {
+  const { long, wide, heavy } = CARS[car.kind], turn = heavy * (long * long + wide * wide) / 12;
+  car.vx += px / heavy; car.vz += pz / heavy;
+  car.spin += ((x - car.x) * pz - (z - car.z) * px) / turn;
+}
+const paceAt = (car, x, z) => [car.vx - car.spin * (z - car.z), car.vz + car.spin * (x - car.x)];
+const easeAt = (car, x, z, nx, nz) => { const { long, wide, heavy } = CARS[car.kind], arm = (x - car.x) * nz - (z - car.z) * nx; return 1 / heavy + arm * arm / (heavy * (long * long + wide * wide) / 12); };
+
+// How far a circle is inside a tile that stops things, and which way is out: { nx, nz, deep }, or null.
+export function inWall(city, { x, z, r }, stops = t => t === BUILDING || t === WATER) {
+  let worst = null;
+  for (let row = Math.floor((z - r) / TILE); row <= Math.floor((z + r) / TILE); row++) for (let col = Math.floor((x - r) / TILE); col <= Math.floor((x + r) / TILE); col++) {
+    if (!stops(tileAt(city, (col + 0.5) * TILE, (row + 0.5) * TILE))) continue;
+    const nearX = Math.max(col * TILE, Math.min(x, (col + 1) * TILE)), nearZ = Math.max(row * TILE, Math.min(z, (row + 1) * TILE)), dx = x - nearX, dz = z - nearZ, d = Math.hypot(dx, dz);
+    if (d >= r) continue;
+    let out;
+    if (d > 1e-6) out = { nx: dx / d, nz: dz / d, deep: r - d };
+    else {                                    // its middle is inside: leave by the nearest side
+      const gaps = [[x - col * TILE, -1, 0], [(col + 1) * TILE - x, 1, 0], [z - row * TILE, 0, -1], [(row + 1) * TILE - z, 0, 1]].sort((a, b) => a[0] - b[0])[0];
+      out = { nx: gaps[1], nz: gaps[2], deep: gaps[0] + r };
+    }
+    if (!worst || out.deep > worst.deep) worst = out;
+  }
+  return worst;
+}
+
+// Keeps a car out of walls and water. Returns how hard it hit, in metres a second.
+export function hitWalls(city, car) {
+  let hard = 0;
+  for (let k = 0; k < 3; k++) {
+    const c = circles(car)[k], out = inWall(city, c);
+    if (!out) continue;
+    const { nx, nz, deep } = out, x = c.x - nx * c.r, z = c.z - nz * c.r;
+    car.x += nx * deep; car.z += nz * deep;
+    const [vx, vz] = paceAt(car, x, z), into = -(vx * nx + vz * nz);
+    if (into <= 0) continue;
+    const push = into * 1.25 / easeAt(car, x, z, nx, nz);
+    shove(car, x, z, nx * push, nz * push);
+    hard = Math.max(hard, into);
+  }
+  return hard;
+}
+// Two cars: parts them if they touch, and swaps their pushes. Returns how hard they met, or 0.
+export function collide(a, b) {
+  const far = (CARS[a.kind].long + CARS[b.kind].long) / 2;
+  if (Math.abs(a.x - b.x) > far || Math.abs(a.z - b.z) > far) return 0;
+  let worst = null;
+  for (const p of circles(a)) for (const q of circles(b)) {
+    const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz) || 1e-6, deep = p.r + q.r - d;
+    if (deep > 0 && (!worst || deep > worst.deep)) worst = { deep, nx: dx / d, nz: dz / d, x: p.x + dx / d * p.r, z: p.z + dz / d * p.r };
+  }
+  if (!worst) return 0;
+  const { nx, nz, deep, x, z } = worst, ma = CARS[a.kind].heavy, mb = CARS[b.kind].heavy, share = mb / (ma + mb);
+  a.x -= nx * deep * share; a.z -= nz * deep * share; b.x += nx * deep * (1 - share); b.z += nz * deep * (1 - share);
+  const [ax, az] = paceAt(a, x, z), [bx, bz] = paceAt(b, x, z), into = (ax - bx) * nx + (az - bz) * nz;
+  if (into <= 0) return 0;
+  const push = into * 1.3 / (easeAt(a, x, z, nx, nz) + easeAt(b, x, z, nx, nz));
+  shove(a, x, z, -nx * push, -nz * push); shove(b, x, z, nx * push, nz * push);
+  return into;
+}
+
+// Harm from a crash that hard: scratches cost nothing, and it grows with speed.
+export const harm = hard => hard < 4 ? 0 : (hard - 4) * 2.2;
+// Takes health off a car. With none left it catches fire; true when that has just happened.
+export function hurt(car, much) {
+  if (car.wreck || car.burning || much <= 0) return false;
+  car.hp = Math.max(0, car.hp - much);
+  if (car.hp) return false;
+  car.burning = FUSE;
+  return true;
+}
+// Lets the fire burn on. True in the step it blows up.
+export function burn(car, dt) {
+  if (!car.burning) return false;
+  car.burning = Math.max(0, car.burning - dt);
+  if (car.burning) return false;
+  car.wreck = true;
+  return true;
+}

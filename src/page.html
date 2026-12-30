@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Long Odds</title>
+<meta name="description" content="Crime and odds in a port city, seen from above">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--background); color: var(--foreground); font-family: ui-monospace, "JetBrainsMono Nerd Font", monospace; }
+  canvas { display: block; }
+  #hud { position: fixed; inset: 16px 20px auto 20px; display: flex; justify-content: space-between; font-size: 20px; pointer-events: none; }
+  .screen { position: fixed; inset: 0; display: none; place-items: center; text-align: center; pointer-events: none; background: color-mix(in srgb, var(--background) 45%, transparent); }
+  .screen.show { display: grid; }
+  .screen > div { padding: 28px 44px; border-radius: 14px; background: color-mix(in srgb, var(--background) 88%, transparent); border: 1px solid color-mix(in srgb, var(--foreground) 14%, transparent); }
+  .screen button, .screen [data-click] { pointer-events: auto; }
+  .screen h1 { margin: 0 0 16px; font-size: 64px; letter-spacing: 4px; color: var(--accent); }
+  .screen p { margin: 8px 0; font-size: 18px; }
+  .key { color: var(--accent); }
+  .dim { color: color-mix(in srgb, var(--foreground) 55%, var(--background)); }
+  #hud { align-items: center; justify-content: flex-start; gap: 12px; font-size: 18px; } #hud > .dim { margin-left: auto; }
+  #hud > span, #tip { padding: 5px 12px; border-radius: 8px; background: color-mix(in srgb, var(--background) 86%, transparent); }
+  #hud, #panel, #herald { visibility: hidden; } .playing #hud, .playing #panel, .playing #herald { visibility: visible; }
+  #panel { position: fixed; inset: auto 20px 14px 20px; display: flex; align-items: center; gap: 10px; font-size: 16px; pointer-events: none; } #tip { margin-right: auto; } #tip:empty { visibility: hidden; } #panel button { pointer-events: auto; }
+  #herald { position: fixed; left: 50%; top: 70px; transform: translate(-50%, -12px); padding: 9px 26px; border-radius: 10px; font-size: 24px; font-weight: 700; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; background: color-mix(in srgb, var(--background) 92%, transparent); border: 2px solid var(--accent); } #herald.show { opacity: 1; transform: translate(-50%, 0); }
+  button { font: inherit; font-size: 17px; padding: 9px 16px; border-radius: 10px; cursor: pointer; color: var(--foreground); background: color-mix(in srgb, var(--foreground) 10%, var(--background)); border: 1px solid color-mix(in srgb, var(--foreground) 30%, transparent); } button:disabled { opacity: .45; cursor: default; } button b { color: var(--accent); }
+  .row { display: flex; gap: 10px; justify-content: center; margin: 13px 0; } .row .on { border-color: var(--accent); outline: 2px solid var(--accent); }
+  #stars { letter-spacing: 3px; } #stars b { display: inline-block; width: 13px; height: 13px; margin-right: 5px; transform: rotate(45deg); border: 2px solid var(--foreground); opacity: .35; } #stars b.on { background: var(--red); border-color: var(--red); opacity: 1; }
+  #gun { padding: 5px 12px; border-radius: 8px; background: color-mix(in srgb, var(--background) 86%, transparent); } .bar { position: relative; width: 190px; height: 18px; border-radius: 9px; overflow: hidden; background: color-mix(in srgb, var(--background) 80%, transparent); border: 1px solid color-mix(in srgb, var(--foreground) 40%, transparent); } .bar i { position: absolute; left: 0; height: 100%; background: var(--red); } #vest { height: 6px !important; bottom: 0; background: var(--cyan) !important; }
+  .pay { position: fixed; transform: translate(-50%, -50%); color: var(--yellow); font-size: 22px; font-weight: 700; pointer-events: none; animation: pay .9s ease-out forwards; text-shadow: 0 1px 3px var(--background); } @keyframes pay { to { transform: translate(-50%, -190%); opacity: 0; } }
+  #map { position: fixed; right: 20px; top: 66px; width: 180px; height: 180px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--foreground) 35%, transparent); visibility: hidden; } .playing #map { visibility: visible; }
+  #todo, #radio, #card { visibility: hidden; } .playing #todo, .playing #radio, .playing #card { visibility: visible; }
+  #todo { position: fixed; left: 20px; top: 66px; max-width: min(420px, calc(100vw - 270px)); padding: 9px 15px; border-radius: 10px; font-size: 18px; line-height: 1.35; background: color-mix(in srgb, var(--background) 90%, transparent); border-left: 5px solid var(--yellow); pointer-events: none; } #todo b { display: block; font-size: 26px; } #todo b:empty { display: none; } #todo b.late { color: var(--red-text); }
+  #radio { position: fixed; left: 50%; bottom: 66px; transform: translateX(-50%); width: max-content; max-width: min(760px, 88vw); padding: 7px 18px; border-radius: 8px; font-size: 18px; font-style: italic; text-align: center; background: color-mix(in srgb, var(--background) 92%, transparent); pointer-events: none; } #radio:empty { display: none; }
+  #card { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(620px, 88vw); max-height: 88vh; overflow: auto; box-sizing: border-box; padding: 24px 32px; border-radius: 14px; background: color-mix(in srgb, var(--background) 96%, transparent); border: 2px solid var(--yellow); font-size: 20px; line-height: 1.5; } #card h2 { margin: 0; font-size: 30px; color: var(--bright); } #card p { margin: 10px 0 0; } #card-who { font-weight: 700; } #card-who:empty { display: none; } #card .dim { font-size: 16px; }
+  @media (max-height: 640px) { #card { font-size: 15px; padding: 12px 20px; } #card h2 { font-size: 20px; } #todo { font-size: 14px; } #todo b { font-size: 18px; } }
+  #over-detail { max-width: 720px; line-height: 1.5; margin: 0 auto; }
+  [hidden] { display: none !important; }
+  #title h1 { margin-bottom: 6px; } #title p { margin: 5px 0; } #title .row { margin: 9px 0; }
+  #help table { margin: 12px auto; border-spacing: 20px 6px; font-size: 18px; text-align: left; }
+</style>
+<!-- three.js 0.180 and its bloom passes, as one global THREE. Game Vibes keeps
+     three.min.js beside the games, since a page opened from a file can load a
+     script next to it but not a module. -->
+<script src="../three.min.js"></script>
+</head>
+<body>
+<div id="hud"><span id="score">0</span><span id="odds"></span><span id="stars" aria-hidden="true"></span><span class="dim"><span data-say="best"></span> <span id="best">—</span></span></div>
+
+<div id="herald" aria-hidden="true"></div>
+<div id="todo"><span id="todo-text"></span><b id="todo-time"></b></div>
+<div id="radio" aria-hidden="true"></div>
+<div id="card" hidden><h2 id="card-name"></h2><p id="card-who"></p><p id="card-text"></p><p class="dim" data-say="cardKey"></p></div>
+<div id="panel"><span id="tip"></span><span id="gun"></span><span class="bar"><i id="hp"></i><i id="vest"></i></span></div><canvas id="map" width="180" height="180" aria-hidden="true"></canvas>
+
+<div id="title" class="screen show"><div>
+  <h1 data-say="title"></h1>
+  <p data-say="goal"></p>
+  <p class="dim" data-say="adult"></p>
+  <button id="begin" class="plain" data-say="begin"></button>
+  <button id="resume" class="plain" data-say="resume" hidden></button>
+  <button id="fresh" class="plain" data-say="fresh" hidden></button>
+  <p class="dim"><button id="to-options" class="plain" data-say="optionsKey"></button></p>
+</div></div>
+
+<div id="paused" class="screen"><div>
+  <h1 data-say="paused"></h1>
+  <p id="standing"></p>
+  <p><button id="go-on" class="plain" data-say="resumeKey"></button></p>
+  <p><button id="to-options-too" class="plain" data-say="optionsKey"></button></p>
+  <p class="leave"><button id="leave" class="plain" data-say="leave"></button></p>
+</div></div>
+
+<div id="over" class="screen"><div>
+  <h1 id="over-title"></h1>
+  <p id="over-detail"></p>
+  <p id="over-best" class="key"></p>
+  <button id="again" class="plain" data-say="again"></button>
+</div></div>
+
+<div id="help" class="screen"><div>
+  <h1 data-say="controls"></h1>
+  <table>
+    <tr><td class="key" data-say="arrows"></td><td data-say="kWalk"></td></tr>
+    <tr><td class="key">E</td><td data-say="kDoor"></td></tr>
+    <tr><td class="key" data-say="space"></td><td data-say="kShoot"></td></tr>
+    <tr><td class="key">X</td><td data-say="kFire"></td></tr>
+    <tr><td class="key">C</td><td data-say="kSwap"></td></tr>
+    <tr><td class="key" data-say="mouse"></td><td data-say="kMouse"></td></tr>
+    <tr><td class="key">Esc / P</td><td data-say="kPause"></td></tr>
+    <tr><td class="key">M</td><td data-say="kMute"></td></tr>
+    <tr><td class="key">I</td><td data-say="kInfo"></td></tr>
+    <tr><td class="key">O</td><td data-say="kOptions"></td></tr>
+  </table>
+  <p class="dim" data-say="close"></p>
+</div></div>
+
+<script type="module">
+
+// =============================================================================
+// SETTINGS — change these.
+// NAME namespaces saved data. PALETTE is the desktop's theme, which Game Vibes hands the game
+// as it opens; the colours written here only stand in without one, so leave them and take
+// every colour in the game from PALETTE.
+// =============================================================================
+const NAME = 'long-odds';
+const PALETTE = themed({
+  mode: 'dark',
+  background: '#1a1b26', foreground: '#a9b1d6', accent: '#7aa2f7', muted: '#414868',
+  red: '#f7768e', green: '#9ece6a', yellow: '#e0af68', blue: '#7aa2f7', magenta: '#ad8ee6', cyan: '#449dab', orange: '#eb927b',
+});
+const BEST_IS = 'higher';                 // 'lower' for times and move counts: then only a won round can set it
+const formatScore = value => Math.floor(value).toLocaleString(LANG);
+const KEY_REPEAT = true;                  // true: a held move key repeats, for cursors on boards and cards
+
+const ACTIONS = {
+  left: ['ArrowLeft', 'a'], right: ['ArrowRight', 'd'], up: ['ArrowUp', 'w'], down: ['ArrowDown', 's'],
+  action: ['Space'], door: ['e', 'Enter'], fire: ['x'], swap: ['c'], pause: ['Escape', 'p'], leave: ['q'], mute: ['m'], help: ['/', '?'], options: ['o'],
+  info: ['i'],
+};
+const PAD = { 1: 'Space', 2: 'x', 3: 'e', 5: 'c', 6: 'ArrowDown', 7: 'ArrowUp', 8: '?' };      // what a gamepad's other buttons press
+
+// @include shared/kit.js
+// @include words.js
+// @include shared/words.js
+// @include shared/log.js
+// @include shared/base.js
+// @include shared/aid.js
+// @include city.js
+// @include motor.js
+// @include crowd.js
+// @include traffic.js
+// @include world.js
+// @include story.js
+// @include shared/effects.js
+// @include game.js
+// @include tale.js
+// @include shared/loop.js
+</script>
+</body>
+</html>
