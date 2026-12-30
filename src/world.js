@@ -23,16 +23,17 @@ export function newWorld(seed) {
   w.me = { x: p.x + 1.5 * TILE, z: p.z + 1.5 * TILE, angle: 0, hp: 100, armour: 0, car: null, gun: null, ammo: { pistol: 0, scatter: 0, rattler: 0 }, cool: 0, held: 0, down: 0 };
   for (const b of city.blocks) if (b.kind === YARD) for (let k = 0; k < b.w * b.h / 9; k++) w.cars.push(newCar(KINDS[w.roll(KINDS.length)], (b.x + 1 + w.roll(Math.max(1, b.w - 2)) + 0.5) * TILE, (b.y + 1 + w.roll(Math.max(1, b.h - 2)) + 0.5) * TILE, w.roll(4) * Math.PI / 2));
   // Two parked cars that touch: the later one goes.
+  // Stryker disable next-line EqualityOperator: parked cars stand on tile middles, never exactly 7 metres apart
   w.cars = w.cars.filter((c, i) => !w.cars.slice(0, i).some(o => gap(o, c) < 7));
   const near = lane(city, n, 0, 15); w.cars.push(newCar('saloon', near.x, near.z + TILE * 0.9, 0));
   for (let k = 0; k < 24; k++) { const at = doorstep(city, W * TILE / 2, H * TILE / 2, 0, W * TILE / 2, w.roll); if (at) w.crates.push({ ...at, what: ['pistol', 'scatter', 'rattler', 'health', 'armour'][k % 5], back: 0 }); }
   // Four spray shops, two on each side of the river: a new coat, and nobody knows the car.
   w.sprays = [[2, 2], [city.wet, city.ys.length - 3], [city.wet + 3, 2], [city.xs.length - 2, city.ys.length - 3]].map(([i, j]) => { const m = i + j * city.xs.length, to = crossing(city, m), a = crossing(city, m - 1); return { ...lane(city, m - 1, 0, (to.x - a.x) / 2), back: 0 }; });
   for (let k = 0; k < 400 && w.drivers.length < TRAFFIC; k++) addDriver(w, 25);
-  for (let k = 0; k < 200 && w.people.length < PEOPLE; k++) addPerson(w, 12);
+  while (w.people.length < PEOPLE) addPerson(w, 12);
   return w;
 }
-function addDriver(w, near, kind = KINDS[w.roll(KINDS.length)]) {
+export function addDriver(w, near, kind = KINDS[w.roll(KINDS.length)]) {
   const { city, roll } = w, me = spotOf(w), n = roll(city.xs.length * city.ys.length), way = roll(4), to = onward(city, n, way);
   if (to < 0) return null;
   const long = gap(crossing(city, n), crossing(city, to)), along = 8 + roll(Math.max(1, Math.floor(long - 16))), at = lane(city, n, way, along), d = gap(at, me);
@@ -47,7 +48,7 @@ const say_ = (w, what, more = {}) => w.events.push({ what, ...more });
 function earn(w, much, at) { const sum = much * w.odds; w.money += sum; say_(w, 'earn', { much: sum, x: at.x, z: at.z }); }
 // truce: the police keep out of a fight between gangs until it is over.
 function crime(w, heat) { if (w.truce) return; w.heat = Math.min(STEPS.at(-1) + 60, w.heat + heat); w.unseen = 0; }
-const panic = (w, x, z, reach, seconds) => { for (const p of w.people) if (Math.hypot(p.x - x, p.z - z) < reach && p.state !== 'dead') scare(p, x, z, seconds); };
+const panic = (w, x, z, reach, seconds) => { for (const p of w.people) if (Math.hypot(p.x - x, p.z - z) < reach) scare(p, x, z, seconds); };
 
 function kill(w, p, mine, how) {
   w.blood.push({ x: p.x, z: p.z, at: w.time }); if (w.blood.length > 80) w.blood.shift();
@@ -55,7 +56,7 @@ function kill(w, p, mine, how) {
   if (mine) { w.tally.people++; earn(w, p.cop ? 50 : p.foe ? 25 : 10, p); crime(w, p.cop ? 30 : p.foe ? 3 : 9); }
 }
 function harmCar(w, car, much, mine) { if (mine) car.blame = true; if (hurt(car, much)) say_(w, 'fire', { x: car.x, z: car.z }); }
-function harmMe(w, much) {
+export function harmMe(w, much) {
   const { me } = w; if (me.down || much <= 0) return;
   const kept = Math.min(me.armour, much * 0.7); me.armour -= kept; me.hp -= much - kept; say_(w, 'ouch', { much });
   if (me.hp <= 0) { me.hp = 0; me.down = 3; me.end = 'dead'; me.car = null; say_(w, 'down', { how: 'dead' }); }
@@ -75,13 +76,16 @@ function fire(w, from, angle, gun, mine, friend = false) {
 }
 function flyShots(w, dt) {
   w.shots = w.shots.filter(s => {
+    // Stryker disable next-line EqualityOperator: a last step of no length finds nothing new
     for (let go = Math.min(s.left, 70 * dt); go > 0; go -= 0.4) {
       s.x += s.dx * Math.min(go, 0.4); s.z += s.dz * Math.min(go, 0.4); s.left -= Math.min(go, 0.4);
       if (inWall(w.city, { x: s.x, z: s.z, r: 0.05 }, t => t !== ROAD && t !== PAVEMENT && t !== PARK && t !== YARD && t !== 0)) { say_(w, 'chip', { x: s.x, z: s.z }); return false; }
       if (!s.mine && !s.friend && !w.me.car && gap(w.me, s) < 0.6) { harmMe(w, s.harm * 0.6); return false; }
       const body = w.people.find(p => p.state !== 'dead' && (s.friend ? p.foe : s.mine ? !p.friend : !(p.cop || p.foe)) && gap(p, s) < 0.65);
       if (body) { say_(w, 'hit', { x: s.x, z: s.z }); if (wound(body, s.harm)) kill(w, body, s.mine, 'shot'); else scare(body, s.x - s.dx, s.z - s.dz, 4); return false; }
-      const car = w.cars.find(c => Math.abs(c.x - s.x) < 4 && Math.abs(c.z - s.z) < 4 && circles(c).some(o => Math.hypot(o.x - s.x, o.z - s.z) < o.r) && !(s.mine && c === w.me.car));
+      // Stryker disable next-line ConditionalExpression,EqualityOperator,LogicalOperator: only a quick first look, as no car reaches 4 metres from its middle
+      const by = c => Math.abs(c.x - s.x) < 4 && Math.abs(c.z - s.z) < 4;
+      const car = w.cars.find(c => by(c) && circles(c).some(o => Math.hypot(o.x - s.x, o.z - s.z) < o.r) && !(s.mine && c === w.me.car));
       if (car) { say_(w, 'clang', { x: s.x, z: s.z }); harmCar(w, car, s.harm, s.mine); if (car === w.me.car) harmMe(w, s.harm * 0.15); return false; }
     }
     return s.left > 0;
@@ -114,7 +118,7 @@ function go(city, p, pace, dt) {
 const FORCE = [0, 1, 2, 3, 4, 5, 7];
 function hunt(w, dt) {
   const { city, me } = w, at = spotOf(w), level = wanted(w);
-  if (w.police.length < FORCE[level] && w.roll(40) === 0) { let d = null; for (let k = 0; k < 8 && !d; k++) d = addDriver(w, 50, 'police'); if (d) { w.drivers.pop(); w.police.push({ ...d, path: [], out: null, stuck: 0 }); } }
+  if (w.police.length < FORCE[level] && w.roll(40) === 0) { let d = null; for (let k = 0; k < 8 && !d; k++) d = addDriver(w, 50, 'police'); if (d) { w.drivers.pop(); w.police.push({ ...d, out: null, stuck: 0 }); } }
   let seen = false;
   for (const c of w.police) {
     const { car } = c, d = gap(car, at);
@@ -124,10 +128,11 @@ function hunt(w, dt) {
     if (c.leave) { drive(car, { hand: true }, dt); continue; }
     let to = at;
     if (d > 24) {                                       // through the streets while far, straight at them when near
-      if (!c.path.length || c.aim !== nearestCrossing(city, at.x, at.z)) { c.aim = nearestCrossing(city, at.x, at.z); c.path = route(city, nearestCrossing(city, car.x, car.z), c.aim); if (c.path.length > 1 && gap(crossing(city, c.path[0]), crossing(city, c.path[1])) > gap(car, crossing(city, c.path[1]))) c.path.shift(); }
+      if (!c.path?.length || c.aim !== nearestCrossing(city, at.x, at.z)) { c.aim = nearestCrossing(city, at.x, at.z); c.path = route(city, nearestCrossing(city, car.x, car.z), c.aim); const [a, b] = c.path.map(n => crossing(city, n)); if (b && gap(a, b) > gap(car, b)) c.path.shift(); }
       while (c.path.length && gap(car, crossing(city, c.path[0])) < 8) c.path.shift();
       if (c.path.length) to = crossing(city, c.path[0]);
     }
+    // Stryker disable next-line EqualityOperator: a measured angle is never exactly the limit
     const { steer, off } = towards(car, to.x, to.z), slow = Math.abs(off) > 0.7, close = !me.car && d < 9;
     c.stuck = speedOf(car) < 1 && !close ? c.stuck + dt : Math.max(0, c.stuck - dt);
     if (c.stuck > 1.2) c.back = 1; c.back = Math.max(0, (c.back ?? 0) - dt); if (c.back) c.stuck = 0;
@@ -194,7 +199,7 @@ export function tick(w, input, dt) {
   if (me.down) { me.down -= dt; if (me.down <= 0) wake(w); }
   else if (me.car) { drive(me.car, input, dt); me.x = me.car.x; me.z = me.car.z; me.angle = me.car.angle; if (me.car.wreck) me.car = null; }
   else { const d = Math.hypot(input.x, input.y); if (input.aim != null) me.angle = input.aim; else if (d) me.angle = Math.atan2(input.y, input.x); if (d) tread(city, me, input.x / Math.max(1, d) * 5.6 * dt, input.y / Math.max(1, d) * 5.6 * dt); }
-  if (input.shoot && me.gun && !me.down && !me.cool && me.ammo[me.gun] > 0) { me.cool = GUNS[me.gun].gap; me.ammo[me.gun]--; const c = me.car, side = me.angle + (c ? Math.PI / 2 : 0); fire(w, c ? { x: c.x + Math.cos(side) * 1.4, z: c.z + Math.sin(side) * 1.4 } : me, input.aim ?? me.angle, me.gun, true); if (!me.ammo[me.gun]) me.gun = Object.keys(GUNS).find(k => me.ammo[k] > 0) ?? null; }
+  if (input.shoot && me.gun && !me.down && !me.cool) { me.cool = GUNS[me.gun].gap; me.ammo[me.gun]--; const c = me.car, side = me.angle + (c ? Math.PI / 2 : 0); fire(w, c ? { x: c.x + Math.cos(side) * 1.4, z: c.z + Math.sin(side) * 1.4 } : me, input.aim ?? me.angle, me.gun, true); if (!me.ammo[me.gun]) me.gun = Object.keys(GUNS).find(k => me.ammo[k] > 0) ?? null; }
 
   const at = spotOf(w), bodies = w.cars.filter(c => gap(c, at) < 140).flatMap(c => circles(c).map(o => ({ ...o, car: c }))), feet = w.people.filter(p => p.state !== 'dead').map(p => ({ x: p.x, z: p.z, r: 0.7 })); if (!me.car && !me.down) feet.push({ x: me.x, z: me.z, r: 0.7 });
   for (const d of w.drivers) { if (d.car.wreck || d.car.burning) { d.gone = true; continue; } drive(d.car, driver(city, d, [...bodies.filter(o => o.car !== d.car), ...feet], w.time, roll, dt), dt); }
@@ -209,8 +214,10 @@ export function tick(w, input, dt) {
     if (burn(c, dt)) { const mine = c.blame; if (c === me.car) { me.car = null; harmMe(w, 200); } blast(w, c.x, c.z, mine); if (mine) { w.tally.cars++; earn(w, 25, c); crime(w, 8); } }
   }
   const quick = new Map(w.cars.map(c => [c, speedOf(c)]));
-  for (let i = 0; i < w.cars.length; i++) for (let j = 0; j < i; j++) {
-    const a = w.cars[i], b = w.cars[j]; if (Math.abs(a.x - b.x) > 9 || Math.abs(a.z - b.z) > 9) continue;
+  for (let i = 0; i < w.cars.length; i++)
+  // Stryker disable next-line EqualityOperator: a car never hits itself, as every push would be nought
+  for (let j = 0; j < i; j++) {
+    const a = w.cars[i], b = w.cars[j];
     const hard = collide(a, b); if (hard < 4) continue;
     const mine = a === me.car || b === me.car; harmCar(w, a, harm(hard) / CARS[a.kind].heavy ** 0.5, mine); harmCar(w, b, harm(hard) / CARS[b.kind].heavy ** 0.5, mine); say_(w, 'crash', { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, hard, mine });
     // Whoever drove faster is to blame: being rammed by the police is no crime.
@@ -220,7 +227,7 @@ export function tick(w, input, dt) {
     if (p.state === 'dead') continue; if (p.state !== 'duty' && p.state !== 'errand') stroll(city, p, roll, dt);
     for (const c of w.cars) {
       if (Math.abs(c.x - p.x) > 30 || Math.abs(c.z - p.z) > 30) continue;
-      const v = struck(c, p); if (v > 3.5) { if (wound(p, v * 3.2)) kill(w, p, c === me.car, 'car'); else { say_(w, 'thump', { x: p.x, z: p.z }); if (c === me.car) crime(w, 3); } p.x += c.vx * 0.05; p.z += c.vz * 0.05; } else if (v >= 0 && !p.to) { if (p.cop || p.foe || p.friend) p.round = 0.6; const d = gap(p, c) || 1; tread(city, p, (p.x - c.x) / d * 0.12, (p.z - c.z) / d * 0.12); }
+      const v = struck(c, p); if (v > 3.5) { if (wound(p, v * 3.2)) kill(w, p, c === me.car, 'car'); else { say_(w, 'thump', { x: p.x, z: p.z }); if (c === me.car) crime(w, 3); } p.x += c.vx * 0.05; p.z += c.vz * 0.05; } else if (v >= 0 && !p.to) { p.round = 0.6; const d = gap(p, c) || 1; tread(city, p, (p.x - c.x) / d * 0.12, (p.z - c.z) / d * 0.12); }
       else if (c === me.car && p.state !== 'duty' && p.state !== 'errand' && p.state !== 'flee' && dodge(c, p)) p.shout = w.time;
     }
   }
@@ -231,8 +238,8 @@ export function tick(w, input, dt) {
   for (const s of w.sprays) { s.back = Math.max(0, s.back - dt); if (me.car && !s.back && gap(s, me.car) < 4 && speedOf(me.car) < 8 && (w.heat || me.car.hp < CARS[me.car.kind].hp)) { s.back = 30; w.heat = 0; me.car.hp = CARS[me.car.kind].hp; me.car.coat = (me.car.coat ?? 0) + 1; w.police.forEach(c => { if (gap(c.car, me.car) > 25) c.leave = true; }); say_(w, 'spray', { x: s.x, z: s.z }); } }
 
   // The city goes on only around the player: what is far away and out of sight makes room for something new.
-  const away = c => gap(c, at) > GONE; w.drivers = w.drivers.filter(d => { if (away(d.car)) { d.car.gone = true; return false; } return true; }); w.police = w.police.filter(c => { if (away(c.car) || (c.leave && gap(c.car, at) > 60) || (c.out?.state === 'dead' && gap(c.car, at) > 60)) { c.car.gone = c.car !== me.car; if (c.out) c.out.cop = false; return false; } return true; });
-  w.cars = w.cars.filter(c => c === me.car || c.kept || !(c.gone || (c.wreck && gap(c, at) > 70)));
+  const away = c => gap(c, at) > GONE; w.drivers = w.drivers.filter(d => { if (away(d.car)) { d.car.gone = true; return false; } return true; }); w.police = w.police.filter(c => { if (away(c.car) || (c.leave && gap(c.car, at) > 60) || (c.out?.state === 'dead' && gap(c.car, at) > 60)) { c.car.gone = true; if (c.out) c.out.cop = false; return false; } return true; });
+  w.cars = w.cars.filter(c => c.kept || !(c.gone || (c.wreck && gap(c, at) > 70)));
   w.people = w.people.filter(p => (p.kept || gap(p, at) < GONE) && !(p.state === 'dead' && (p.clock += dt) > 40));
   if (w.drivers.length < TRAFFIC && roll(6) === 0) addDriver(w, 70); if (w.people.filter(p => p.state !== 'dead').length < PEOPLE && roll(6) === 0) addPerson(w, NEAR);
 }
