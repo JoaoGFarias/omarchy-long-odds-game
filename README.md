@@ -1,0 +1,56 @@
+# The Long Odds
+
+Crime and odds in a port city, seen from above, for [Omarchy](https://omarchy.org) Game Vibes. For adults: violence and blood.
+
+Ada Rusk drove an ambulance, until the night she was late. Now the payphones of Vantry ring for her.
+
+![Driving through Vantry](screenshot.png)
+
+- Twelve jobs in three acts, with three endings. Take any car, drive, run, shoot, and lose the police.
+- Four factions with their own view of you: a dockers' union, an insurer, car thieves and a parish watch. What pleases one annoys its rival.
+- The odds against you are your score multiplier. They go up with every job done, and further with every faction that can't stand you.
+- Repainting a car makes the police forget it. Friends come along when a job goes wrong too often.
+- The story is saved after every job.
+
+## Play
+
+| Key | What it does |
+| --- | --- |
+| Arrows or WASD | Walk, or drive and steer |
+| E | Get into a car or out of it, or pick up a ringing phone |
+| Space | Shoot on foot; handbrake in a car |
+| X | Shoot from a car |
+| C | Next weapon |
+| Mouse | Aim and shoot, on foot |
+| I | Read out where things stand |
+| O | Options, when paused or on the title |
+| Esc or P | Pause, resume, or go back to the list |
+| M | Sound on or off |
+
+With a gamepad, the stick or the cross stands for the arrows and the triggers drive. A shoots or pulls the handbrake, X shoots from a car, Y gets in, out, or picks up the phone, the right bumper changes weapon, Start pauses.
+
+One HTML file drawn with three.js, with nothing to download. It follows your Omarchy theme: a city by day in a light theme, by night in a dark one.
+
+## For everyone
+
+- English, Portuguese, Spanish, French and German. It follows your system, or choose in the options. The translations were made by an AI and no native speaker has checked them yet, so corrections are welcome.
+- Playable by keyboard alone or with a gamepad.
+- Jobs, messages and the state of things are read out by screen readers, but moving through the city needs sight. Nobody has tested it with a real screen reader.
+- Options (O) for less movement and no glow. Less movement is the default if your system asks for it. Text colours are adjusted where a theme would make them hard to read.
+- If something goes wrong, the options have a log to look at or save. It stays on your computer, and leaves out file paths.
+
+## Working on it
+
+Change the parts in `src/`, then run `npm run build` to put them together into `index.html`. There is nothing to install.
+
+- `npm test` runs the unit tests and checks that `index.html` is up to date. One of them has a computer driver play the whole story from the first call to an ending, and compares it with a recording. If you change the rules on purpose, `npm run record` makes a new one.
+- `npm run coverage` and `npm run mutation` test the tests of the city, the traffic, the crowd and the story.
+- All texts are in `src/words.js` and `src/shared/words.js`, one block for each language.
+- `npm run browser` plays the game in a headless browser.
+
+## Notes
+
+It makes no network requests. Built with Claude Code.
+
+
+Licensed under the [MIT licence](LICENSE). The frame around the game (menus, input, loop) grew out of Omarchy's game template, also under the MIT licence, with its own notice in `LICENSE-omarchy`.
