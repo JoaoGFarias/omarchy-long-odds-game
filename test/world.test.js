@@ -137,8 +137,8 @@ test('what you kill pays by the odds, and heat stops at sixty over the last step
   assert.equal(w.heat, S.STEPS.at(-1) + 60); assert.equal(w.money, 100); assert.deepEqual(w.events.find(e => e.what === 'earn'), { what: 'earn', much: 100, x: 1, z: 100 });
 });
 
-test('a shot flies over water, chips a wall, and passes its own side by', () => {
-  const w = bare(); build(w, 42, 50, C.WATER); shot(w, 39.8, 50, { left: 5 }); assert.deepEqual(step(w, 0.01), []); assert.equal(w.shots.length, 1);
+test('a shot flies over water and open ground, chips a wall, and passes its own side by', () => {
+  for (const open of [C.WATER, C.PAVEMENT, C.PARK, C.YARD]) { const w = bare(); build(w, 42, 50, open); shot(w, 39.8, 50, { left: 5 }); assert.deepEqual(step(w, 0.01), []); assert.equal(w.shots.length, 1); }
   const v = bare(); build(v, 42, 50); shot(v, 39.8, 50, { left: 5 }); assert.deepEqual(step(v, 0.01), [{ what: 'chip', x: 39.8 + 0.4, z: 50 }]); assert.equal(v.shots.length, 0);
   for (const more of [{ friend: true }, { mine: true }]) { const u = bare(); shot(u, 99.6, 100, more); step(u, 0.01); assert.equal(u.me.hp, 100); }
   const u = bare(); shot(u, 99.6, 100); step(u, 0.01); close(u.me.hp, 100 - 12 * 0.6);
@@ -201,6 +201,7 @@ test('a police car that has stood too long backs off', () => {
   assert.equal(chase({ v: 0.5, stuck: 0.5, dt: 0.25 }).c.stuck, 0.75);
   assert.equal(chase({ v: 1, stuck: 1.2, dt: 0 }).c.back, 0);
   const { c } = chase({ stuck: 5, dt: 0 }); assert.deepEqual([c.back, c.stuck], [1, 0]);
+  const side = { you: [20, 30], mine: {}, v: -2 }; assert.ok(chase({ ...side, stuck: 5 }).drove({ gas: -1, steer: -1 }), 'backwards, turning the other way'); assert.ok(chase(side).drove({ gas: 1, steer: 1 }));
 });
 test('an officer gets out only close by, from a car all but stopped, to someone all but stopped', () => {
   const out = how => !!chase({ you: [31.5, 12], dt: 0, ...how }).c.out;

@@ -74,7 +74,7 @@ function nextStep(w, s, map) {
   tell_(w, 'step', { id: job.id, n: job.step });
 }
 // The pavement a few metres along from a corner, where a car can wait.
-const beside = (city, at) => ({ x: at.x + 6 * Math.sign(at.x - crossing(city, at.n).x), z: at.z });
+const beside = (city, at) => ({ x: at.x + Math.sign(at.x - crossing(city, at.n).x) * 6, z: at.z });
 // Armed people who wait near a spot.
 export function band(w, at, n, wide) {
   return Array.from({ length: n }, (_, k) => {

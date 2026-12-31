@@ -27,6 +27,11 @@ test('where the river is on the east side of a corner, the place is on the west'
   const { quay } = T.places({ ...city, tiles });
   assert.deepEqual([quay.x, quay.z], [p.x - 1.5 * TILE, p.z + 1.5 * TILE]);
 });
+test('a car waits six metres further from the crossing, on whichever side the place is', () => {
+  const { w, s } = on(1); assert.deepEqual([s.job.car.x, s.job.car.z], [map.docks.x + 6, map.docks.z]);
+  const docks = { ...map.docks, x: crossing(w.city, map.docks.n).x - 1.5 * TILE }; T.fail(w, s, 'time'); T.startJob(w, s, { ...map, docks });
+  assert.deepEqual([s.job.car.x, s.job.car.z], [docks.x - 6, docks.z]);
+});
 test('there is just within eight metres, and stopped is under six metres a second', () => {
   const { w, s } = on(0); take(w, s);
   go(w, map.quay, 8); tick(w, s); assert.equal(s.job.step, 1);
