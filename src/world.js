@@ -190,7 +190,7 @@ function wake(w) {
   const { me, city } = w, n = me.end === 'held' ? city.xs.length - 2 : 1 + city.xs.length, p = crossing(city, n);
   w.odds = me.end === 'held' ? Math.max(1, Math.floor(w.odds / 2)) : 1;
   Object.assign(me, { x: p.x + 1.5 * TILE, z: p.z + 1.5 * TILE, hp: 100, armour: 0, car: null, gun: null, ammo: { pistol: 0, scatter: 0, rattler: 0 }, held: 0, down: 0, end: null });
-  w.heat = 0; w.truce = false; w.police.forEach(c => { c.leave = true; }); w.shots = []; say_(w, 'awake');
+  w.heat = 0; w.truce = false; w.police.forEach(c => { c.leave = true; }); w.shots.length = 0; say_(w, 'awake');
 }
 
 // input: { x, y: which way to walk, screen-wise; gas, steer, hand; shoot; aim: an angle or null }.

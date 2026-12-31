@@ -36,6 +36,7 @@
     ],
     "src/story.js": [
       "test/story.test.js",
+      "test/story-exact.test.js",
       "test/whole.test.js"
     ],
     "src/shared/kit.js": [
