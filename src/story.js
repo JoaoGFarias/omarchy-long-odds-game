@@ -26,20 +26,20 @@ export const JOBS = [
   { id: 'night', by: 'ada', act: 3, pay: 5000, steps: [{ do: 'go', at: 'hall', heat: 120, vest: true }, { do: 'go', at: 'tower', heat: 170, vest: true }, { do: 'choose', at: ['quay', 'exchange', 'phone1'], ends: ['settle', 'house', 'void'] }] },
 ];
 const PLACES = { phone1: [0.08, 0.1], quay: [0.95, 0.86], docks: [0.1, 0.85], market: [0.3, 0.45], tower: [0.72, 0.2], arcade: [0.32, 0.12], yard: [0.9, 0.55], station: [0.62, 0.62], hall: [0.22, 0.68], park: [0.8, 0.8], exchange: [0.95, 0.12] };
-// Every place is a street corner: the pavement beside a crossing.
+// Every place is a street corner: the pavement south of a crossing, on the east side, or on the west where the river is.
 export function places(city) {
   const across = city.xs.length, all = {};
   for (const [name, [u, v]] of Object.entries(PLACES)) {
     const n = Math.round(u * (across - 1)) + Math.round(v * (city.ys.length - 1)) * across;
-    const p = crossing(city, n), spots = [[1.5, 1.5], [-1.5, 1.5], [1.5, -1.5], [-1.5, -1.5]].map(([a, b]) => ({ x: p.x + a * TILE, z: p.z + b * TILE, n }));
+    const p = crossing(city, n), spots = [1.5, -1.5].map(a => ({ x: p.x + a * TILE, z: p.z + 1.5 * TILE, n }));
     all[name] = spots.find(s => tileAt(city, s.x, s.z) === PAVEMENT);
   }
   return all;
 }
 export const newStory = () => ({ done: [], respect: { local: 0, halcyon: 0, magpies: 0, vigil: 0 }, job: null, end: null, tries: 0 });
-// After two failures in a row a job gets easier, and after three once more: a fifth more time, a fifth fewer people and police
-// each time. How many tries went wrong is kept in s.tries, and only the next job can be tried, so it is always about that one.
-export const easing = s => Math.min(2, Math.max(0, s.tries - 1));
+// After two, three and four failures in a row a job gets easier: a fifth more time, a fifth fewer people and police each time,
+// and at last whatever hits you does a fifth less harm (w.mild). How many tries went wrong is kept in s.tries, and only the next job can be tried, so it is always about that one.
+export const easing = s => Math.min(3, Math.max(0, s.tries - 1));
 const more = (s, much) => much * (5 + easing(s)) / 5, fewer = (s, many) => Math.round(many * (5 - easing(s)) / 5);
 export const nextJob = s => JOBS.find(j => !s.done.includes(j.id)) ?? null;
 // Whose phone rings for a job: a faction's own, or for some jobs whoever respects you most.
@@ -54,7 +54,7 @@ const tell_ = (w, what, more = {}) => w.events.push({ what, ...more });
 
 export function startJob(w, s, map) {
   const job = nextJob(s);
-  s.job = { id: job.id, by: giver(s, job), step: -1, left: null, got: 0, seen: [], car: null, cast: [], pals: [] };
+  s.job = { id: job.id, by: giver(s, job), step: -1, car: null, cast: [], pals: [] }; w.mild = easing(s) === 3;
   tell_(w, 'job', { id: job.id, by: s.job.by });
   nextStep(w, s, map);
 }
@@ -87,7 +87,7 @@ export function band(w, at, n, wide) {
 function pals(w, n) { return band(w, spotOf(w), n, 4).map(p => Object.assign(p, { foe: false, friend: true, look: 0, hp: 60 })); }
 function finish(w, s, all) {
   const { job } = s;
-  s.done.push(job.id); w.truce = false; s.job = null; s.tries = 0; release(job);
+  s.done.push(job.id); w.truce = w.mild = false; s.job = null; s.tries = 0; release(job);
   if (FACTIONS.includes(job.by)) { respectOf(s, job.by, 25); respectOf(s, RIVAL[job.by], -15); }
   w.money += all.pay * w.odds; w.odds = Math.min(20, w.odds + 1 + hated(s));
   tell_(w, 'done', { id: job.id, pay: all.pay });
@@ -95,7 +95,7 @@ function finish(w, s, all) {
 export function fail(w, s, why) {
   const { job } = s; if (!job) return;
   if (FACTIONS.includes(job.by)) respectOf(s, job.by, -5);
-  release(job); w.truce = false; s.job = null; s.tries++;
+  release(job); w.truce = w.mild = false; s.job = null; s.tries++;
   tell_(w, 'failed', { id: job.id, why });
 }
 // A way out for someone stuck, between two jobs: on foot by the first phone. The car stays behind, and nothing else changes.
@@ -126,7 +126,7 @@ const inside = (w, step) => { const { car } = w.me; return !step.car || (car && 
 export function follow(w, s, map, dt) {
   const { me } = w, at = spotOf(w);
   if (!s.job) return;
-  const { job } = s, step = stepOf(s), happened = w.events.slice();
+  const { job } = s, step = stepOf(s), happened = w.events;
   if (happened.some(e => e.what === 'down')) { fail(w, s, 'down'); return; }
   if (job.car?.wreck && (step.do === 'take' || step.car)) return fail(w, s, 'wreck');
   if (step.clean && w.tally.people > job.from) return fail(w, s, 'dead');

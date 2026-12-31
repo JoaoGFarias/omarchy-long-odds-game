@@ -348,3 +348,7 @@ test('what is far enough away makes room: police, cars and people, each at its o
   assert.deepEqual([stays(134.5), stays(135), stays(135, { kept: true })], [1, 0, 1]);
   assert.deepEqual([stays(10, { state: 'dead', clock: 39 }, 1), stays(10, { state: 'dead', clock: 39.5 }, 1)], [1, 0]);
 });
+test('a job that went wrong often does a fifth less harm, to armour and skin alike', () => {
+  const left = (mild, armour, much) => { const w = empty(); w.mild = mild; Object.assign(w.me, { hp: 100, armour }); w.events.length = 0; S.harmMe(w, much); return [w.me.hp, w.me.armour, w.events[0].much]; };
+  assert.deepEqual([left(false, 0, 50), left(true, 0, 50), left(true, 100, 100)], [[50, 0, 50], [60, 0, 40], [76, 44, 80]]);
+});

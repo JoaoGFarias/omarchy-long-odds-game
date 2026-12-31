@@ -56,8 +56,9 @@ function kill(w, p, mine, how) {
   if (mine) { w.tally.people++; earn(w, p.cop ? 50 : p.foe ? 25 : 10, p); crime(w, p.cop ? 30 : p.foe ? 3 : 9); }
 }
 function harmCar(w, car, much, mine) { if (mine) car.blame = true; if (hurt(car, much)) say_(w, 'fire', { x: car.x, z: car.z }); }
-export function harmMe(w, much) {
-  const { me } = w; if (me.down || much <= 0) return;
+// mild: the job at hand has gone wrong so often that everything does a fifth less harm.
+export function harmMe(w, full) {
+  const { me } = w, much = w.mild ? full * 0.8 : full; if (me.down || much <= 0) return;
   const kept = Math.min(me.armour, much * 0.7); me.armour -= kept; me.hp -= much - kept; say_(w, 'ouch', { much });
   if (me.hp <= 0) { me.hp = 0; me.down = 3; me.end = 'dead'; me.car = null; say_(w, 'down', { how: 'dead' }); }
 }
