@@ -44,21 +44,21 @@ export function engines(ears, running, mine, at, dt) {
   const heard = running
     .map(car => {
       if (!ears.engines.has(car)) ears.engines.set(car, { own: own(ears), pace: speedOf(car), work: 0 });
-      const e = ears.engines.get(car);
+      const engine = ears.engines.get(car);
       const k = CARS[car.kind];
       const pace = speedOf(car);
       const rev = revs(car);
       const { low, rough } = ENGINES[car.kind];
       // Stryker disable EqualityOperator: when both are the same there is nothing to catch up with
-      const now = between((pace - e.pace) / dt / k.push, 0, 1);
-      e.pace = pace;
-      e.work += (now - e.work) * (1 - Math.exp(-dt * (now > e.work ? 9 : 3)));
+      const now = between((pace - engine.pace) / dt / k.push, 0, 1);
+      engine.pace = pace;
+      engine.work += (now - engine.work) * (1 - Math.exp(-dt * (now > engine.work ? 9 : 3)));
       // Stryker restore EqualityOperator
       return {
         car,
-        volume: car.wreck ? 0 : (0.16 + (0.24 * pace) / k.top + 0.6 * e.work) * (car === mine ? 1 : nearness(car, at)),
-        pitch: low * (0.92 + 0.16 * e.own) * (1 + 1.5 * rev),
-        tone: 160 + 420 * rev + (500 + 700 * rough) * e.work,
+        volume: car.wreck ? 0 : (0.16 + (0.24 * pace) / k.top + 0.6 * engine.work) * (car === mine ? 1 : nearness(car, at)),
+        pitch: low * (0.92 + 0.16 * engine.own) * (1 + 1.5 * rev),
+        tone: 160 + 420 * rev + (500 + 700 * rough) * engine.work,
         side: car === mine ? 0 : sideOf(car, at),
       };
     })

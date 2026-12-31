@@ -26,10 +26,10 @@ window.T = {
     for (let i = 0; i < n && state === 'playing'; i++) update(1 / 120);
   },
   get w() {
-    return w;
+    return world;
   },
   get g() {
-    return w;
+    return world;
   },
   get state() {
     return state;
@@ -45,7 +45,7 @@ window.T = {
   },
   busy: false,
   mine: () => true,
-  door: () => door(w),
+  door: () => door(world),
   show,
   calm,
   name: NAME,

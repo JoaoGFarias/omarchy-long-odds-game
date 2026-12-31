@@ -169,14 +169,14 @@ export function places(city) {
 
 export const newStory = () => ({ done: [], respect: { local: 0, halcyon: 0, magpies: 0, vigil: 0 }, job: null, end: null, tries: 0 });
 // After two, three and four failures in a row a job gets easier: a fifth more time, a fifth fewer people and police each time,
-// and at last whatever hits you does a fifth less harm (w.mild). How many tries went wrong is kept in s.tries, and only the next job can be tried, so it is always about that one.
-export const easing = s => Math.min(3, Math.max(0, s.tries - 1));
-const more = (s, much) => (much * (5 + easing(s))) / 5;
-const fewer = (s, many) => Math.round((many * (5 - easing(s))) / 5);
-export const nextJob = s => JOBS.find(j => !s.done.includes(j.id)) ?? null;
+// and at last whatever hits you does a fifth less harm (world.mild). How many tries went wrong is kept in tale.tries, and only the next job can be tried, so it is always about that one.
+export const easing = tale => Math.min(3, Math.max(0, tale.tries - 1));
+const more = (tale, much) => (much * (5 + easing(tale))) / 5;
+const fewer = (tale, many) => Math.round((many * (5 - easing(tale))) / 5);
+export const nextJob = tale => JOBS.find(j => !tale.done.includes(j.id)) ?? null;
 // Whose phone rings for a job: a faction's own, or for some jobs whoever respects you most.
-export const giver = (s, job) =>
-  job.by === 'any' || job.by === 'best' ? FACTIONS.reduce((a, b) => (s.respect[b] > s.respect[a] ? b : a)) : job.by;
+export const giver = (tale, job) =>
+  job.by === 'any' || job.by === 'best' ? FACTIONS.reduce((a, b) => (tale.respect[b] > tale.respect[a] ? b : a)) : job.by;
 export const RINGS = {
   exchange: 'phone1',
   nobody: 'park',
@@ -187,130 +187,130 @@ export const RINGS = {
   vigil: 'hall',
 };
 
-export const respectOf = (s, who, by) => {
-  s.respect[who] = Math.max(-100, Math.min(100, s.respect[who] + by));
+export const respectOf = (tale, who, by) => {
+  tale.respect[who] = Math.max(-100, Math.min(100, tale.respect[who] + by));
 };
 
 // How many factions can't stand you. The odds lengthen by one with each job, and by one more for each of these.
-export const hated = s => FACTIONS.filter(f => s.respect[f] <= -30).length;
+export const hated = tale => FACTIONS.filter(f => tale.respect[f] <= -30).length;
 
 const near = (a, b, r) => Math.hypot(a.x - b.x, a.z - b.z) < r;
-const tell_ = (w, what, more = {}) => w.events.push({ what, ...more });
+const tell_ = (world, what, more = {}) => world.events.push({ what, ...more });
 
-export function startJob(w, s, map) {
-  const job = nextJob(s);
-  s.job = { id: job.id, by: giver(s, job), step: -1, car: null, cast: [], pals: [] };
-  w.mild = easing(s) === 3;
-  tell_(w, 'job', { id: job.id, by: s.job.by });
-  nextStep(w, s, map);
+export function startJob(world, tale, map) {
+  const job = nextJob(tale);
+  tale.job = { id: job.id, by: giver(tale, job), step: -1, car: null, cast: [], pals: [] };
+  world.mild = easing(tale) === 3;
+  tell_(world, 'job', { id: job.id, by: tale.job.by });
+  nextStep(world, tale, map);
 }
 
-const stepOf = s => JOBS.find(j => j.id === s.job.id).steps[s.job.step];
-function nextStep(w, s, map) {
-  const { job } = s;
+const stepOf = tale => JOBS.find(j => j.id === tale.job.id).steps[tale.job.step];
+function nextStep(world, tale, map) {
+  const { job } = tale;
   const all = JOBS.find(j => j.id === job.id);
   job.step++;
-  const step = stepOf(s);
+  const step = stepOf(tale);
   if (!step) {
-    finish(w, s, all);
+    finish(world, tale, all);
     return;
   }
   Object.assign(job, {
-    left: step.secs ? (step.do === 'hold' || step.soft ? step.secs : more(s, step.secs)) : (step.par ?? null),
+    left: step.secs ? (step.do === 'hold' || step.soft ? step.secs : more(tale, step.secs)) : (step.par ?? null),
     got: 0,
     seen: [],
     near: -7,
     there: false,
-    from: w.tally.people,
+    from: world.tally.people,
   });
-  w.truce = ['fight', 'hold', 'choose'].includes(step.do);
-  if (w.truce) w.heat = 0;
+  world.truce = ['fight', 'hold', 'choose'].includes(step.do);
+  if (world.truce) world.heat = 0;
   if (step.heat) {
-    w.heat = Math.max(w.heat, fewer(s, step.heat));
-    if (step.vest) w.me.hp = w.me.armour = 100;
+    world.heat = Math.max(world.heat, fewer(tale, step.heat));
+    if (step.vest) world.me.hp = world.me.armour = 100;
   }
   if (step.do === 'take') {
-    const at = beside(w.city, map[step.at]);
+    const at = beside(world.city, map[step.at]);
     job.car = Object.assign(newCar(step.kind, at.x, at.z, 0), { kept: true });
-    w.cars = w.cars.filter(c => c === w.me.car || !near(c, at, 7));
-    w.cars.push(job.car);
+    world.cars = world.cars.filter(c => c === world.me.car || !near(c, at, 7));
+    world.cars.push(job.car);
   }
-  if ((step.do === 'fight' || step.do === 'hold') && !w.me.gun) {
-    w.me.gun = 'pistol';
-    w.me.ammo.pistol = 60;
-    tell_(w, 'crate', { kind: 'pistol' });
+  if ((step.do === 'fight' || step.do === 'hold') && !world.me.gun) {
+    world.me.gun = 'pistol';
+    world.me.ammo.pistol = 60;
+    tell_(world, 'crate', { kind: 'pistol' });
   } // someone left it by the phone
   if (step.do === 'fight') {
-    job.cast = band(w, map[step.at], fewer(s, step.n), 9);
-    if (step.friends) job.pals = pals(w, Math.max(1, Math.floor(s.respect[job.by] / 20)) + Math.min(4, s.tries));
+    job.cast = band(world, map[step.at], fewer(tale, step.n), 9);
+    if (step.friends) job.pals = pals(world, Math.max(1, Math.floor(tale.respect[job.by] / 20)) + Math.min(4, tale.tries));
   }
   if (step.do === 'trail') {
     const at = map[step.from];
     const p = Object.assign(newPerson(at.x, at.z, 1), { kept: true, to: map[step.to], state: 'errand' });
-    w.people.push(p);
+    world.people.push(p);
     job.cast = [p];
   }
-  tell_(w, 'step', { id: job.id, n: job.step });
+  tell_(world, 'step', { id: job.id, n: job.step });
 }
 
 // The pavement a few metres along from a corner, where a car can wait.
 const beside = (city, at) => ({ x: at.x + Math.sign(at.x - crossing(city, at.n).x) * 6, z: at.z });
 // Armed people who wait near a spot.
-export function band(w, at, n, wide) {
+export function band(world, at, n, wide) {
   return Array.from({ length: n }, (_, k) => {
     const a = k * 2.4;
     const d = 2 + (k / n) * wide;
     let x = at.x + Math.cos(a) * d;
     let z = at.z + Math.sin(a) * d;
-    if (![ROAD, PAVEMENT, PARK].includes(tileAt(w.city, x, z))) {
+    if (![ROAD, PAVEMENT, PARK].includes(tileAt(world.city, x, z))) {
       x = at.x;
       z = at.z;
     }
     const p = Object.assign(newPerson(x, z, 2), { foe: true, kept: true, hp: 24, state: 'duty', cool: 1 + k * 0.2 });
-    w.people.push(p);
+    world.people.push(p);
     return p;
   });
 }
 
 // The faction that thinks most of you sends people along: the better it thinks of you, the more, and one more after each try that went wrong.
-function pals(w, n) {
-  return band(w, spotOf(w), n, 4).map(p => Object.assign(p, { foe: false, friend: true, look: 0, hp: 60 }));
+function pals(world, n) {
+  return band(world, spotOf(world), n, 4).map(p => Object.assign(p, { foe: false, friend: true, look: 0, hp: 60 }));
 }
 
-function finish(w, s, all) {
-  const { job } = s;
-  s.done.push(job.id);
-  w.truce = w.mild = false;
-  s.job = null;
-  s.tries = 0;
+function finish(world, tale, all) {
+  const { job } = tale;
+  tale.done.push(job.id);
+  world.truce = world.mild = false;
+  tale.job = null;
+  tale.tries = 0;
   release(job);
   if (FACTIONS.includes(job.by)) {
-    respectOf(s, job.by, 25);
-    respectOf(s, RIVAL[job.by], -15);
+    respectOf(tale, job.by, 25);
+    respectOf(tale, RIVAL[job.by], -15);
   }
-  w.money += all.pay * w.odds;
-  w.odds = Math.min(20, w.odds + 1 + hated(s));
-  tell_(w, 'done', { id: job.id, pay: all.pay });
+  world.money += all.pay * world.odds;
+  world.odds = Math.min(20, world.odds + 1 + hated(tale));
+  tell_(world, 'done', { id: job.id, pay: all.pay });
 }
 
-export function fail(w, s, why) {
-  const { job } = s;
+export function fail(world, tale, why) {
+  const { job } = tale;
   if (!job) return;
-  if (FACTIONS.includes(job.by)) respectOf(s, job.by, -5);
+  if (FACTIONS.includes(job.by)) respectOf(tale, job.by, -5);
   release(job);
-  w.truce = w.mild = false;
-  s.job = null;
-  s.tries++;
-  tell_(w, 'failed', { id: job.id, why });
+  world.truce = world.mild = false;
+  tale.job = null;
+  tale.tries++;
+  tell_(world, 'failed', { id: job.id, why });
 }
 
 // A way out for someone stuck, between two jobs: on foot by the first phone. The car stays behind, and nothing else changes.
-export function walkHome(w, s, map) {
+export function walkHome(world, tale, map) {
   const { x, z } = map.phone1;
-  if (s.job || w.me.down) return false;
-  w.cars = w.cars.filter(c => !(c.wreck && near(c, map.phone1, 7))); // no wreck in the way there
-  Object.assign(w.me, { x, z, car: null });
-  tell_(w, 'home');
+  if (tale.job || world.me.down) return false;
+  world.cars = world.cars.filter(c => !(c.wreck && near(c, map.phone1, 7))); // no wreck in the way there
+  Object.assign(world.me, { x, z, car: null });
+  tell_(world, 'home');
   return true;
 }
 
@@ -323,15 +323,15 @@ const release = job => {
 };
 
 // Where the arrow points: a list of spots still to go to.
-export function targets(w, s, map) {
-  if (!s.job) {
-    const job = nextJob(s);
-    return job ? [map[RINGS[giver(s, job)]]] : [];
+export function targets(world, tale, map) {
+  if (!tale.job) {
+    const job = nextJob(tale);
+    return job ? [map[RINGS[giver(tale, job)]]] : [];
   }
-  const step = stepOf(s);
-  const { job } = s;
+  const step = stepOf(tale);
+  const { job } = tale;
   if (step.do === 'take') return [job.car];
-  if (step.car && typeof step.car === 'string' && w.me.car !== job.car) return [job.car];
+  if (step.car && typeof step.car === 'string' && world.me.car !== job.car) return [job.car];
   if (step.do === 'go' || step.do === 'hold') return [map[step.at]];
   if (step.do === 'rounds') return step.at.filter(p => !job.seen.includes(p)).map(p => map[p]);
   if (step.do === 'race') return [map[step.at[job.got]]];
@@ -341,101 +341,101 @@ export function targets(w, s, map) {
   return [];
 }
 
-const inside = (w, step) => {
-  const { car } = w.me;
+const inside = (world, step) => {
+  const { car } = world.me;
   return !step.car || (car && (step.car === true || car.kind === step.car));
 };
 
-// Moves the story on after each tick of the city, from what has just happened (w.events) and where everyone is.
-export function follow(w, s, map, dt) {
-  const { me } = w;
-  const at = spotOf(w);
-  if (!s.job) return;
-  const { job } = s;
-  const step = stepOf(s);
-  const happened = w.events;
+// Moves the story on after each tick of the city, from what has just happened (world.events) and where everyone is.
+export function follow(world, tale, map, dt) {
+  const { me } = world;
+  const at = spotOf(world);
+  if (!tale.job) return;
+  const { job } = tale;
+  const step = stepOf(tale);
+  const happened = world.events;
   if (happened.some(e => e.what === 'down')) {
-    fail(w, s, 'down');
+    fail(world, tale, 'down');
     return;
   }
-  if (job.car?.wreck && (step.do === 'take' || step.car)) return fail(w, s, 'wreck');
-  if (step.clean && w.tally.people > job.from) return fail(w, s, 'dead');
+  if (job.car?.wreck && (step.do === 'take' || step.car)) return fail(world, tale, 'wreck');
+  if (step.clean && world.tally.people > job.from) return fail(world, tale, 'dead');
   if (step.do === 'hold') job.there ||= near(at, map[step.at], 14); // its clock starts when you get there
   if (job.left !== null && (step.do !== 'hold' || job.there)) job.left = Math.max(0, job.left - dt);
   const late = job.left === 0;
   const stopped = !me.car || speedOf(me.car) < 6;
   let ok = false;
   if (step.do === 'take') ok = me.car === job.car;
-  if (step.do === 'go') ok = inside(w, step) && near(at, map[step.at], 8) && stopped;
+  if (step.do === 'go') ok = inside(world, step) && near(at, map[step.at], 8) && stopped;
   if (step.do === 'rounds') {
     const here = step.at.find(p => !job.seen.includes(p) && near(at, map[p], 9));
-    if (here && inside(w, step) && stopped) {
+    if (here && inside(world, step) && stopped) {
       job.seen.push(here);
-      tell_(w, 'stop', { left: step.at.length - job.seen.length });
+      tell_(world, 'stop', { left: step.at.length - job.seen.length });
     }
     ok = job.seen.length === step.at.length;
   }
   if (step.do === 'race') {
-    if (inside(w, step) && near(at, map[step.at[job.got]], 13)) {
+    if (inside(world, step) && near(at, map[step.at[job.got]], 13)) {
       job.got++;
-      tell_(w, 'stop', { left: step.at.length - job.got });
+      tell_(world, 'stop', { left: step.at.length - job.got });
     }
     ok = job.got === step.at.length;
-    if (ok) s.won = !late;
+    if (ok) tale.won = !late;
   }
   if (step.do === 'crash') {
     job.got += happened.filter(e => e.what === 'crash' && e.mine && e.hard > 7).length;
     ok = job.got >= step.n;
   }
   if (step.do === 'fight') ok = job.cast.every(p => p.state === 'dead');
-  if (step.do === 'shake') ok = wanted(w) === 0;
+  if (step.do === 'shake') ok = wanted(world) === 0;
   if (step.do === 'hold') {
     if (!job.there) return;
     if (!near(at, map[step.at], 26)) {
       job.seen.push(0);
-      if (job.seen.length * dt > 6) return fail(w, s, 'left');
+      if (job.seen.length * dt > 6) return fail(world, tale, 'left');
     } else job.seen = [];
-    const n = fewer(s, step.n);
+    const n = fewer(tale, step.n);
     const due = Math.floor((1 - job.left / step.secs) * n * 1.2);
     while (job.got < Math.min(n, due)) {
       job.got++;
       const from = map[step.at];
-      job.cast.push(...band(w, { x: from.x + (job.got % 2 ? 22 : -22), z: from.z }, 1, 4));
+      job.cast.push(...band(world, { x: from.x + (job.got % 2 ? 22 : -22), z: from.z }, 1, 4));
     }
     ok = late;
   }
   if (step.do === 'trail') {
     const [p] = job.cast;
     const d = Math.hypot(p.x - at.x, p.z - at.z);
-    if (p.state === 'dead') return fail(w, s, 'lost');
+    if (p.state === 'dead') return fail(world, tale, 'lost');
     job.near = d < 7 || job.near < 0 ? job.near + dt : 0; // a few seconds to step back first
-    if (job.near > more(s, 1.2)) {
-      fail(w, s, 'seen');
+    if (job.near > more(tale, 1.2)) {
+      fail(world, tale, 'seen');
       scare(p, at.x, at.z, 9);
       return;
     }
-    if (d > more(s, 55)) return fail(w, s, 'lost');
+    if (d > more(tale, 55)) return fail(world, tale, 'lost');
     ok = near(p, p.to, 9);
   }
   if (step.do === 'choose') {
     const k = step.at.findIndex(p => !me.car && near(me, map[p], 3));
     if (k >= 0) {
-      s.end = step.ends[k];
+      tale.end = step.ends[k];
       ok = true;
     }
   }
   if (!ok) {
-    if (late && !step.soft && step.do !== 'race') fail(w, s, 'time');
+    if (late && !step.soft && step.do !== 'race') fail(world, tale, 'time');
     return;
   }
-  if (step.soft) s.late = late;
+  if (step.soft) tale.late = late;
   if (step.do === 'fight' || step.do === 'hold') me.hp = 100; // they patch you up
   if (step.crush && me.car) {
     const car = me.car;
     Object.assign(me, { car: null, x: at.x + 2.5, z: at.z });
     car.gone = true;
-    w.cars = w.cars.filter(c => c !== car);
-    tell_(w, 'crushed', { x: car.x, z: car.z });
+    world.cars = world.cars.filter(c => c !== car);
+    tell_(world, 'crushed', { x: car.x, z: car.z });
   }
-  nextStep(w, s, map);
+  nextStep(world, tale, map);
 }

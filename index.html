@@ -3247,10 +3247,10 @@ const walkable = t => t === PAVEMENT || t === PARK;
 const middle = (col, row) => ({ x: (col + 0.5) * TILE, z: (row + 0.5) * TILE });
 
 // Where to stroll next: on ahead if that can be walked, now and then round a corner, and back only from a dead end.
-function nextGoal(city, p, roll) {
-  const col = Math.floor(p.x / TILE);
-  const row = Math.floor(p.z / TILE);
-  const facing = ((Math.round(p.angle / (Math.PI / 2)) % 4) + 4) % 4;
+function nextGoal(city, person, roll) {
+  const col = Math.floor(person.x / TILE);
+  const row = Math.floor(person.z / TILE);
+  const facing = ((Math.round(person.angle / (Math.PI / 2)) % 4) + 4) % 4;
   const free = [];
   for (const turn of [0, 1, 3]) {
     const way = (facing + turn) % 4;
@@ -3265,59 +3265,59 @@ function nextGoal(city, p, roll) {
 }
 
 // Frightens someone away from a spot, for that many seconds.
-function scare(p, x, z, seconds) {
-  if (p.state === 'dead') return;
-  p.angle = Math.atan2(p.z - z, p.x - x);
-  p.state = 'flee';
-  p.clock = Math.max(p.clock, seconds);
-  p.goal = null;
+function scare(person, x, z, seconds) {
+  if (person.state === 'dead') return;
+  person.angle = Math.atan2(person.z - z, person.x - x);
+  person.state = 'flee';
+  person.clock = Math.max(person.clock, seconds);
+  person.goal = null;
 }
 
 // Moves someone and slides them along whatever is in the way. True if something was.
-function tread(city, p, dx, dz) {
-  p.x += dx;
-  p.z += dz;
+function tread(city, person, dx, dz) {
+  person.x += dx;
+  person.z += dz;
   let met = false;
   for (let k = 0; k < 2; k++) {
-    const out = inWall(city, { x: p.x, z: p.z, r: GIRTH });
+    const out = inWall(city, { x: person.x, z: person.z, r: GIRTH });
     if (!out) break;
-    p.x += out.nx * out.deep;
-    p.z += out.nz * out.deep;
+    person.x += out.nx * out.deep;
+    person.z += out.nz * out.deep;
     met = true;
   }
   return met;
 }
 
-function stroll(city, p, roll, dt) {
-  if (p.state === 'dead') return;
-  const pace = LOOKS[p.look].slow * dt;
-  if (p.state === 'flee') {
-    p.clock -= dt;
-    if (tread(city, p, Math.cos(p.angle) * RUN * pace, Math.sin(p.angle) * RUN * pace))
-      p.angle += (roll(2) ? 1 : -1) * (0.6 + roll(10) / 10);
-    if (p.clock <= 0) {
-      p.state = 'walk';
-      p.clock = 0;
+function stroll(city, person, roll, dt) {
+  if (person.state === 'dead') return;
+  const pace = LOOKS[person.look].slow * dt;
+  if (person.state === 'flee') {
+    person.clock -= dt;
+    if (tread(city, person, Math.cos(person.angle) * RUN * pace, Math.sin(person.angle) * RUN * pace))
+      person.angle += (roll(2) ? 1 : -1) * (0.6 + roll(10) / 10);
+    if (person.clock <= 0) {
+      person.state = 'walk';
+      person.clock = 0;
     }
     return;
   }
-  p.goal ??= nextGoal(city, p, roll);
-  const dx = p.goal.x - p.x;
-  const dz = p.goal.z - p.z;
+  person.goal ??= nextGoal(city, person, roll);
+  const dx = person.goal.x - person.x;
+  const dz = person.goal.z - person.z;
   const d = Math.hypot(dx, dz);
   if (d < 0.3) {
-    p.goal = null;
+    person.goal = null;
     return;
   }
-  p.angle = Math.atan2(dz, dx);
-  if (tread(city, p, (dx / d) * Math.min(d, STROLL * pace), (dz / d) * Math.min(d, STROLL * pace))) p.goal = null;
+  person.angle = Math.atan2(dz, dx);
+  if (tread(city, person, (dx / d) * Math.min(d, STROLL * pace), (dz / d) * Math.min(d, STROLL * pace))) person.goal = null;
 }
 
 // Whether a car is touching someone: how fast it bears down on them there, or -1 when it isn't touching.
-function struck(car, p) {
+function struck(car, person) {
   const { long, wide } = CARS[car.kind];
-  const dx = p.x - car.x;
-  const dz = p.z - car.z;
+  const dx = person.x - car.x;
+  const dz = person.z - car.z;
   const cos = Math.cos(car.angle);
   const sin = Math.sin(car.angle);
   const along = dx * cos + dz * sin;
@@ -3332,28 +3332,28 @@ function struck(car, p) {
 }
 
 // Someone is about to be run over: a car comes at them fast, within a second or so. They jump aside, across its path.
-function dodge(car, p) {
+function dodge(car, person) {
   const v = Math.hypot(car.vx, car.vz);
-  const dx = p.x - car.x;
-  const dz = p.z - car.z;
+  const dx = person.x - car.x;
+  const dz = person.z - car.z;
   const along = (dx * car.vx + dz * car.vz) / (v || 1);
   const side = (dz * car.vx - dx * car.vz) / (v || 1);
   if (v < 5 || along < 0 || along > v * 1.1 || Math.abs(side) > 3) return false;
   const away = Math.atan2(car.vz, car.vx) + ((side < 0 ? -1 : 1) * Math.PI) / 2;
-  p.angle = away;
-  p.state = 'flee';
-  p.clock = Math.max(p.clock, 1.5);
-  p.goal = null;
+  person.angle = away;
+  person.state = 'flee';
+  person.clock = Math.max(person.clock, 1.5);
+  person.goal = null;
   return true;
 }
 
 // Takes health off someone. True if that killed them.
-function wound(p, much) {
-  if (p.state === 'dead') return false;
-  p.hp -= much;
-  if (p.hp > 0) return false;
-  p.state = 'dead';
-  p.clock = 0;
+function wound(person, much) {
+  if (person.state === 'dead') return false;
+  person.hp -= much;
+  if (person.hp > 0) return false;
+  person.state = 'dead';
+  person.clock = 0;
   return true;
 }
 
@@ -3403,62 +3403,65 @@ function towards(car, x, z) {
 
 const span = (a, b) => Math.abs(b.x - a.x) + Math.abs(b.z - a.z);
 // What a driver does now: { gas, steer }. things: other cars and people, as { x, z, r }, that it must not hit.
-function driver(city, d, things, time, roll, dt) {
-  const { car } = d;
-  let to = onward(city, d.from, d.way);
-  let a = crossing(city, d.from);
+function driver(city, motorist, things, time, roll, dt) {
+  const { car } = motorist;
+  let to = onward(city, motorist.from, motorist.way);
+  let a = crossing(city, motorist.from);
   let b = crossing(city, to);
-  let [dx, dz] = WAYS[d.way];
+  let [dx, dz] = WAYS[motorist.way];
   let long = span(a, b);
   let along = (car.x - a.x) * dx + (car.z - a.z) * dz;
   // Past the middle of the crossing for its turn: it is on the next street. Turns start a little before that, right ones soonest.
-  const bend = (d.next - d.way + 4) % 4;
+  const bend = (motorist.next - motorist.way + 4) % 4;
   const start = [0, 6, 0, 3][bend];
   if (along > long - start) {
-    d.from = to;
-    d.way = d.next;
-    to = onward(city, d.from, d.way);
-    d.next = chooseWay(city, to, d.way, roll);
-    [dx, dz] = WAYS[d.way];
+    motorist.from = to;
+    motorist.way = motorist.next;
+    to = onward(city, motorist.from, motorist.way);
+    motorist.next = chooseWay(city, to, motorist.way, roll);
+    [dx, dz] = WAYS[motorist.way];
     a = b;
     b = crossing(city, to);
     long = span(a, b);
     along = (car.x - a.x) * dx + (car.z - a.z) * dz;
   }
-  const v = ahead(car);
-  const aim = lane(city, d.from, d.way, Math.max(along, 0) + 5 + Math.max(0, v) * 0.35);
+  const speed = ahead(car);
+  const aim = lane(city, motorist.from, motorist.way, Math.max(along, 0) + 5 + Math.max(0, speed) * 0.35);
   const { steer, off } = towards(car, aim.x, aim.z);
   // Stryker disable EqualityOperator: a measured angle is never exactly the limit
-  let pace = d.cruise * (Math.abs(off) > 0.35 ? 0.45 : 1);
+  let pace = motorist.cruise * (Math.abs(off) > 0.35 ? 0.45 : 1);
   // Stryker restore EqualityOperator
   const left = long - along;
   const nose = CARS[car.kind].long / 2;
-  if (d.next !== d.way && left < 16) pace = Math.min(pace, 5.5);
-  if (left - nose > 4 && left - nose < 4.5 + (v * v) / 14 + 1 && !green(to, d.way, time))
+  if (motorist.next !== motorist.way && left < 16) pace = Math.min(pace, 5.5);
+  if (left - nose > 4 && left - nose < 4.5 + (speed * speed) / 14 + 1 && !green(to, motorist.way, time))
     pace = Math.min(pace, Math.max(0, (left - nose - 5) * 1.2));
   // Whatever stands in its path, looking further ahead the faster it goes.
   const cos = Math.cos(car.angle);
   const sin = Math.sin(car.angle);
-  const look = nose + 2.5 + Math.max(0, v) * 0.9;
+  const look = nose + 2.5 + Math.max(0, speed) * 0.9;
   let room = Infinity;
-  for (const t of things) {
-    const ox = t.x - car.x;
-    const oz = t.z - car.z;
+  for (const thing of things) {
+    const ox = thing.x - car.x;
+    const oz = thing.z - car.z;
     if (Math.abs(ox) > 24 || Math.abs(oz) > 24) continue;
     const f = ox * cos + oz * sin;
     const s = oz * cos - ox * sin;
-    if (f > 0 && f - t.r < look && Math.abs(s) < CARS[car.kind].wide / 2 + t.r * 0.8) room = Math.min(room, f - t.r - nose);
+    if (f > 0 && f - thing.r < look && Math.abs(s) < CARS[car.kind].wide / 2 + thing.r * 0.8) room = Math.min(room, f - thing.r - nose);
   }
   // Anything it counts while this slow is less than 3 metres off its nose.
-  d.wait = room < Infinity && Math.abs(v) < 0.5 ? d.wait + dt : Math.max(0, d.wait - dt * 0.5);
+  motorist.wait = room < Infinity && Math.abs(speed) < 0.5 ? motorist.wait + dt : Math.max(0, motorist.wait - dt * 0.5);
   // It stops short of what is in the way; having waited long enough, it noses its way out.
-  pace = Math.min(pace, d.wait < 7 ? Math.max(0, (room - 1.5) * 1.1) : 2.5);
-  return { gas: v > pace + 1.5 ? -1 : v > pace ? (pace < 0.3 && v > 0.2 ? -0.6 : 0) : Math.min(1, (pace - v) * 0.5), steer };
+  pace = Math.min(pace, motorist.wait < 7 ? Math.max(0, (room - 1.5) * 1.1) : 2.5);
+  return {
+    gas: speed > pace + 1.5 ? -1 : speed > pace ? (pace < 0.3 && speed > 0.2 ? -0.6 : 0) : Math.min(1, (pace - speed) * 0.5),
+    steer,
+  };
 }
 
 const bodies = car => circles(car);
 // The living city: the player, everyone else, the police, weapons and the score. No drawing in here.
-// tick() moves it all on and leaves what happened in w.events, for the page to show and sound.
+// tick() moves it all on and leaves what happened in world.events, for the page to show and sound.
 // build.mjs puts this file into index.html without the word `export`.
 
 const GUNS = {
@@ -3475,13 +3478,13 @@ const NEAR = 45;
 const FAR = 105;
 const GONE = 135;
 const KINDS = ['runabout', 'runabout', 'saloon', 'saloon', 'saloon', 'taxi', 'van', 'lorry', 'racer', 'ambulance'];
-const wanted = w => STEPS.findLastIndex(s => w.heat >= s);
+const wanted = world => STEPS.findLastIndex(s => world.heat >= s);
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-const spotOf = w => w.me.car ?? w.me;
+const spotOf = world => world.me.car ?? world.me;
 
 function newWorld(seed) {
   const city = buildCity(seed);
-  const w = {
+  const world = {
     city,
     seed,
     roll: dice(seed ^ 0x5bd1),
@@ -3502,10 +3505,10 @@ function newWorld(seed) {
     me: null,
   };
   const n = 1 + city.xs.length;
-  const p = crossing(city, n);
-  w.me = {
-    x: p.x + 1.5 * TILE,
-    z: p.z + 1.5 * TILE,
+  const corner = crossing(city, n);
+  world.me = {
+    x: corner.x + 1.5 * TILE,
+    z: corner.z + 1.5 * TILE,
     angle: 0,
     hp: 100,
     armour: 0,
@@ -3519,26 +3522,26 @@ function newWorld(seed) {
   for (const b of city.blocks)
     if (b.kind === YARD)
       for (let k = 0; k < (b.w * b.h) / 9; k++)
-        w.cars.push(
+        world.cars.push(
           newCar(
-            KINDS[w.roll(KINDS.length)],
-            (b.x + 1 + w.roll(Math.max(1, b.w - 2)) + 0.5) * TILE,
-            (b.y + 1 + w.roll(Math.max(1, b.h - 2)) + 0.5) * TILE,
-            (w.roll(4) * Math.PI) / 2,
+            KINDS[world.roll(KINDS.length)],
+            (b.x + 1 + world.roll(Math.max(1, b.w - 2)) + 0.5) * TILE,
+            (b.y + 1 + world.roll(Math.max(1, b.h - 2)) + 0.5) * TILE,
+            (world.roll(4) * Math.PI) / 2,
           ),
         );
   // Two parked cars that touch: the later one goes.
   // Stryker disable EqualityOperator: parked cars stand on tile middles, never exactly 7 metres apart
-  w.cars = w.cars.filter((c, i) => !w.cars.slice(0, i).some(o => gap(o, c) < 7));
+  world.cars = world.cars.filter((c, i) => !world.cars.slice(0, i).some(o => gap(o, c) < 7));
   // Stryker restore EqualityOperator
   const near = lane(city, n, 0, 15);
-  w.cars.push(newCar('saloon', near.x, near.z + TILE * 0.9, 0));
+  world.cars.push(newCar('saloon', near.x, near.z + TILE * 0.9, 0));
   for (let k = 0; k < 24; k++) {
-    const at = doorstep(city, (W * TILE) / 2, (H * TILE) / 2, 0, (W * TILE) / 2, w.roll);
-    if (at) w.crates.push({ ...at, what: ['pistol', 'scatter', 'rattler', 'health', 'armour'][k % 5], back: 0 });
+    const at = doorstep(city, (W * TILE) / 2, (H * TILE) / 2, 0, (W * TILE) / 2, world.roll);
+    if (at) world.crates.push({ ...at, what: ['pistol', 'scatter', 'rattler', 'health', 'armour'][k % 5], back: 0 });
   }
   // Four spray shops, two on each side of the river: a new coat, and nobody knows the car.
-  w.sprays = [
+  world.sprays = [
     [2, 2],
     [city.wet, city.ys.length - 3],
     [city.wet + 3, 2],
@@ -3549,14 +3552,14 @@ function newWorld(seed) {
     const a = crossing(city, m - 1);
     return { ...lane(city, m - 1, 0, (to.x - a.x) / 2), back: 0 };
   });
-  for (let k = 0; k < 400 && w.drivers.length < TRAFFIC; k++) addDriver(w, 25);
-  while (w.people.length < PEOPLE) addPerson(w, 12);
-  return w;
+  for (let k = 0; k < 400 && world.drivers.length < TRAFFIC; k++) addDriver(world, 25);
+  while (world.people.length < PEOPLE) addPerson(world, 12);
+  return world;
 }
 
-function addDriver(w, near, kind = KINDS[w.roll(KINDS.length)]) {
-  const { city, roll } = w;
-  const me = spotOf(w);
+function addDriver(world, near, kind = KINDS[world.roll(KINDS.length)]) {
+  const { city, roll } = world;
+  const me = spotOf(world);
   const n = roll(city.xs.length * city.ys.length);
   const way = roll(4);
   const to = onward(city, n, way);
@@ -3565,99 +3568,99 @@ function addDriver(w, near, kind = KINDS[w.roll(KINDS.length)]) {
   const along = 8 + roll(Math.max(1, Math.floor(long - 16)));
   const at = lane(city, n, way, along);
   const d = gap(at, me);
-  if (d < near || d > FAR || w.cars.some(c => gap(c, at) < 11)) return null;
+  if (d < near || d > FAR || world.cars.some(c => gap(c, at) < 11)) return null;
   const one = newDriver(city, newCar(kind, 0, 0, 0), n, way, along, roll);
-  w.cars.push(one.car);
-  w.drivers.push(one);
+  world.cars.push(one.car);
+  world.drivers.push(one);
   return one;
 }
 
-function addPerson(w, near) {
-  const me = spotOf(w);
-  const at = doorstep(w.city, me.x, me.z, near, FAR, w.roll);
+function addPerson(world, near) {
+  const me = spotOf(world);
+  const at = doorstep(world.city, me.x, me.z, near, FAR, world.roll);
   if (at) {
-    const luck = w.roll(10);
-    w.people.push(newPerson(at.x, at.z, luck < 5 ? 0 : luck < 7 ? 1 : luck < 8 ? 2 : 3, (w.roll(4) * Math.PI) / 2));
+    const luck = world.roll(10);
+    world.people.push(newPerson(at.x, at.z, luck < 5 ? 0 : luck < 7 ? 1 : luck < 8 ? 2 : 3, (world.roll(4) * Math.PI) / 2));
   }
 }
 
-const say_ = (w, what, more = {}) => w.events.push({ what, ...more });
-function earn(w, much, at) {
-  const sum = much * w.odds;
-  w.money += sum;
-  say_(w, 'earn', { much: sum, x: at.x, z: at.z });
+const say_ = (world, what, more = {}) => world.events.push({ what, ...more });
+function earn(world, much, at) {
+  const sum = much * world.odds;
+  world.money += sum;
+  say_(world, 'earn', { much: sum, x: at.x, z: at.z });
 }
 
 // truce: the police keep out of a fight between gangs until it is over.
-function crime(w, heat) {
-  if (w.truce) return;
-  w.heat = Math.min(STEPS.at(-1) + 60, w.heat + heat);
-  w.unseen = 0;
+function crime(world, heat) {
+  if (world.truce) return;
+  world.heat = Math.min(STEPS.at(-1) + 60, world.heat + heat);
+  world.unseen = 0;
 }
 
-const panic = (w, x, z, reach, seconds) => {
-  for (const p of w.people) if (Math.hypot(p.x - x, p.z - z) < reach) scare(p, x, z, seconds);
+const panic = (world, x, z, reach, seconds) => {
+  for (const person of world.people) if (Math.hypot(person.x - x, person.z - z) < reach) scare(person, x, z, seconds);
 };
 
-function kill(w, p, mine, how) {
-  w.blood.push({ x: p.x, z: p.z, at: w.time });
-  if (w.blood.length > 80) w.blood.shift();
-  say_(w, 'dead', { x: p.x, z: p.z, how, look: p.look });
-  panic(w, p.x, p.z, 16, 4);
+function kill(world, person, mine, how) {
+  world.blood.push({ x: person.x, z: person.z, at: world.time });
+  if (world.blood.length > 80) world.blood.shift();
+  say_(world, 'dead', { x: person.x, z: person.z, how, look: person.look });
+  panic(world, person.x, person.z, 16, 4);
   if (mine) {
-    w.tally.people++;
-    earn(w, p.cop ? 50 : p.foe ? 25 : 10, p);
-    crime(w, p.cop ? 30 : p.foe ? 3 : 9);
+    world.tally.people++;
+    earn(world, person.cop ? 50 : person.foe ? 25 : 10, person);
+    crime(world, person.cop ? 30 : person.foe ? 3 : 9);
   }
 }
 
-function harmCar(w, car, much, mine) {
+function harmCar(world, car, much, mine) {
   if (mine) car.blame = true;
-  if (hurt(car, much)) say_(w, 'fire', { x: car.x, z: car.z });
+  if (hurt(car, much)) say_(world, 'fire', { x: car.x, z: car.z });
 }
 
 // mild: the job at hand has gone wrong so often that everything does a fifth less harm.
-function harmMe(w, full) {
-  const { me } = w;
-  const much = w.mild ? full * 0.8 : full;
+function harmMe(world, full) {
+  const { me } = world;
+  const much = world.mild ? full * 0.8 : full;
   if (me.down || much <= 0) return;
   const kept = Math.min(me.armour, much * 0.7);
   me.armour -= kept;
   me.hp -= much - kept;
-  say_(w, 'ouch', { much });
+  say_(world, 'ouch', { much });
   if (me.hp <= 0) {
     me.hp = 0;
     me.down = 3;
     me.end = 'dead';
     me.car = null;
-    say_(w, 'down', { how: 'dead' });
+    say_(world, 'down', { how: 'dead' });
   }
 }
 
-function blast(w, x, z, mine) {
-  say_(w, 'blast', { x, z });
-  panic(w, x, z, 40, 6);
-  for (const p of [...w.people]) {
-    const d = Math.hypot(p.x - x, p.z - z);
-    if (d < 7 && wound(p, 60 * (1 - d / 8))) kill(w, p, mine, 'blast');
+function blast(world, x, z, mine) {
+  say_(world, 'blast', { x, z });
+  panic(world, x, z, 40, 6);
+  for (const person of [...world.people]) {
+    const d = Math.hypot(person.x - x, person.z - z);
+    if (d < 7 && wound(person, 60 * (1 - d / 8))) kill(world, person, mine, 'blast');
   }
-  for (const c of w.cars) {
-    const d = Math.hypot(c.x - x, c.z - z);
+  for (const car of world.cars) {
+    const d = Math.hypot(car.x - x, car.z - z);
     if (d > 0.01 && d < 8) {
-      harmCar(w, c, 90 * (1 - d / 9), mine);
-      c.vx += (((c.x - x) / d) * 5) / CARS[c.kind].heavy;
-      c.vz += (((c.z - z) / d) * 5) / CARS[c.kind].heavy;
+      harmCar(world, car, 90 * (1 - d / 9), mine);
+      car.vx += (((car.x - x) / d) * 5) / CARS[car.kind].heavy;
+      car.vz += (((car.z - z) / d) * 5) / CARS[car.kind].heavy;
     }
   }
-  if (!w.me.car) harmMe(w, Math.max(0, 80 * (1 - gap(w.me, { x, z }) / 8)));
+  if (!world.me.car) harmMe(world, Math.max(0, 80 * (1 - gap(world.me, { x, z }) / 8)));
 }
 
 // Fires from a spot. mine: the player's shot, or an officer's.
-function fire(w, from, angle, gun, mine, friend = false) {
+function fire(world, from, angle, gun, mine, friend = false) {
   const g = GUNS[gun];
   for (let k = 0; k < g.shots; k++) {
-    const a = angle + (w.roll(201) / 100 - 1) * g.spread;
-    w.shots.push({
+    const a = angle + (world.roll(201) / 100 - 1) * g.spread;
+    world.shots.push({
       x: from.x + Math.cos(a) * 0.8,
       z: from.z + Math.sin(a) * 0.8,
       dx: Math.cos(a),
@@ -3668,56 +3671,58 @@ function fire(w, from, angle, gun, mine, friend = false) {
       friend,
     });
   }
-  say_(w, 'shot', { x: from.x, z: from.z, gun, mine });
+  say_(world, 'shot', { x: from.x, z: from.z, gun, mine });
   if (mine) {
-    panic(w, from.x, from.z, 26, 4);
-    crime(w, 0.8);
+    panic(world, from.x, from.z, 26, 4);
+    crime(world, 0.8);
   }
 }
 
-function flyShots(w, dt) {
-  w.shots = w.shots.filter(s => {
+function flyShots(world, dt) {
+  world.shots = world.shots.filter(shot => {
     // Stryker disable EqualityOperator: a last step of no length finds nothing new
-    for (let go = Math.min(s.left, 70 * dt); go > 0; go -= 0.4) {
+    for (let go = Math.min(shot.left, 70 * dt); go > 0; go -= 0.4) {
       // Stryker restore EqualityOperator
-      s.x += s.dx * Math.min(go, 0.4);
-      s.z += s.dz * Math.min(go, 0.4);
-      s.left -= Math.min(go, 0.4);
-      if (inWall(w.city, { x: s.x, z: s.z, r: 0.05 }, t => t !== ROAD && t !== PAVEMENT && t !== PARK && t !== YARD && t !== 0)) {
-        say_(w, 'chip', { x: s.x, z: s.z });
+      shot.x += shot.dx * Math.min(go, 0.4);
+      shot.z += shot.dz * Math.min(go, 0.4);
+      shot.left -= Math.min(go, 0.4);
+      if (inWall(world.city, { x: shot.x, z: shot.z, r: 0.05 }, t => t !== ROAD && t !== PAVEMENT && t !== PARK && t !== YARD && t !== 0)) {
+        say_(world, 'chip', { x: shot.x, z: shot.z });
         return false;
       }
-      if (!s.mine && !s.friend && !w.me.car && gap(w.me, s) < 0.6) {
-        harmMe(w, s.harm * 0.6);
+      if (!shot.mine && !shot.friend && !world.me.car && gap(world.me, shot) < 0.6) {
+        harmMe(world, shot.harm * 0.6);
         return false;
       }
-      const body = w.people.find(
-        p => p.state !== 'dead' && (s.friend ? p.foe : s.mine ? !p.friend : !(p.cop || p.foe)) && gap(p, s) < 0.65,
+      const body = world.people.find(
+        p => p.state !== 'dead' && (shot.friend ? p.foe : shot.mine ? !p.friend : !(p.cop || p.foe)) && gap(p, shot) < 0.65,
       );
       if (body) {
-        say_(w, 'hit', { x: s.x, z: s.z });
-        if (wound(body, s.harm)) kill(w, body, s.mine, 'shot');
-        else scare(body, s.x - s.dx, s.z - s.dz, 4);
+        say_(world, 'hit', { x: shot.x, z: shot.z });
+        if (wound(body, shot.harm)) kill(world, body, shot.mine, 'shot');
+        else scare(body, shot.x - shot.dx, shot.z - shot.dz, 4);
         return false;
       }
       // Stryker disable ConditionalExpression,EqualityOperator,LogicalOperator: only a quick first look, as no car reaches 4 metres from its middle
-      const by = c => Math.abs(c.x - s.x) < 4 && Math.abs(c.z - s.z) < 4;
+      const by = c => Math.abs(c.x - shot.x) < 4 && Math.abs(c.z - shot.z) < 4;
       // Stryker restore ConditionalExpression,EqualityOperator,LogicalOperator
-      const car = w.cars.find(c => by(c) && circles(c).some(o => Math.hypot(o.x - s.x, o.z - s.z) < o.r) && !(s.mine && c === w.me.car));
+      const car = world.cars.find(
+        c => by(c) && circles(c).some(o => Math.hypot(o.x - shot.x, o.z - shot.z) < o.r) && !(shot.mine && c === world.me.car),
+      );
       if (car) {
-        say_(w, 'clang', { x: s.x, z: s.z });
-        harmCar(w, car, s.harm, s.mine);
-        if (car === w.me.car) harmMe(w, s.harm * 0.15);
+        say_(world, 'clang', { x: shot.x, z: shot.z });
+        harmCar(world, car, shot.harm, shot.mine);
+        if (car === world.me.car) harmMe(world, shot.harm * 0.15);
         return false;
       }
     }
-    return s.left > 0;
+    return shot.left > 0;
   });
 }
 
 // Into the nearest car within reach, or out of the one being driven.
-function door(w) {
-  const { me } = w;
+function door(world) {
+  const { me } = world;
   if (me.car) {
     const c = me.car;
     if (speedOf(c) > 9) return false;
@@ -3725,103 +3730,103 @@ function door(w) {
       const a = c.angle + (turn * Math.PI) / 2;
       const x = c.x + Math.cos(a) * 1.9;
       const z = c.z + Math.sin(a) * 1.9;
-      if (!inWall(w.city, { x, z, r: GIRTH })) {
+      if (!inWall(world.city, { x, z, r: GIRTH })) {
         Object.assign(me, { x, z, angle: c.angle, car: null });
-        say_(w, 'out');
+        say_(world, 'out');
         return true;
       }
     }
     return false;
   }
-  const car = w.cars
+  const car = world.cars
     .filter(c => !c.wreck && !c.burning && gap(c, me) < CARS[c.kind].long / 2 + 1.4)
     .sort((a, b) => gap(a, me) - gap(b, me))[0];
   if (!car) return false;
-  const k = w.drivers.findIndex(d => d.car === car);
-  const cop = w.police.findIndex(p => p.car === car);
+  const k = world.drivers.findIndex(d => d.car === car);
+  const cop = world.police.findIndex(p => p.car === car);
   if (k >= 0) {
-    const p = newPerson(car.x - Math.sin(car.angle) * -1.9, car.z + Math.cos(car.angle) * -1.9, w.roll(3));
-    scare(p, car.x, car.z, 5);
-    w.people.push(p);
-    w.drivers.splice(k, 1);
-    crime(w, 5);
-    say_(w, 'thrown', { x: p.x, z: p.z });
+    const person = newPerson(car.x - Math.sin(car.angle) * -1.9, car.z + Math.cos(car.angle) * -1.9, world.roll(3));
+    scare(person, car.x, car.z, 5);
+    world.people.push(person);
+    world.drivers.splice(k, 1);
+    crime(world, 5);
+    say_(world, 'thrown', { x: person.x, z: person.z });
   }
   if (cop >= 0) {
-    w.police.splice(cop, 1);
-    crime(w, 25);
+    world.police.splice(cop, 1);
+    crime(world, 25);
   }
   me.car = car;
-  say_(w, 'in', { kind: car.kind });
+  say_(world, 'in', { kind: car.kind });
   return true;
 }
 
 // On foot, the way they face, or sideways for a moment to get round a car.
-function go(city, p, pace, dt) {
-  const a = p.angle + (p.round > 0 ? 1.5 : 0);
-  p.round = Math.max(0, (p.round ?? 0) - dt);
-  if (tread(city, p, Math.cos(a) * pace * dt, Math.sin(a) * pace * dt)) p.round = 0;
+function go(city, person, pace, dt) {
+  const a = person.angle + (person.round > 0 ? 1.5 : 0);
+  person.round = Math.max(0, (person.round ?? 0) - dt);
+  if (tread(city, person, Math.cos(a) * pace * dt, Math.sin(a) * pace * dt)) person.round = 0;
 }
 
 // The police: cars that hunt the player down, and officers who get out to arrest or shoot.
 const FORCE = [0, 1, 2, 3, 4, 5, 7];
-function hunt(w, dt) {
-  const { city, me } = w;
-  const at = spotOf(w);
-  const level = wanted(w);
-  if (w.police.length < FORCE[level] && w.roll(40) === 0) {
+function hunt(world, dt) {
+  const { city, me } = world;
+  const at = spotOf(world);
+  const level = wanted(world);
+  if (world.police.length < FORCE[level] && world.roll(40) === 0) {
     let d = null;
-    for (let k = 0; k < 8 && !d; k++) d = addDriver(w, 50, 'police');
+    for (let k = 0; k < 8 && !d; k++) d = addDriver(world, 50, 'police');
     if (d) {
-      w.drivers.pop();
-      w.police.push({ ...d, out: null, stuck: 0 });
+      world.drivers.pop();
+      world.police.push({ ...d, out: null, stuck: 0 });
     }
   }
   let seen = false;
-  for (const c of w.police) {
-    const { car } = c;
-    const d = gap(car, at);
-    if (d < 38) seen = true;
-    if (car.wreck || c.out) {
+  for (const patrol of world.police) {
+    const { car } = patrol;
+    const range = gap(car, at);
+    if (range < 38) seen = true;
+    if (car.wreck || patrol.out) {
       drive(car, { hand: true }, dt);
       continue;
     }
-    c.leave = !level;
-    if (c.leave) {
+    patrol.leave = !level;
+    if (patrol.leave) {
       drive(car, { hand: true }, dt);
       continue;
     }
     let to = at;
-    if (d > 24) {
+    if (range > 24) {
       // through the streets while far, straight at them when near
-      if (!c.path?.length || c.aim !== nearestCrossing(city, at.x, at.z)) {
-        c.aim = nearestCrossing(city, at.x, at.z);
-        c.path = route(city, nearestCrossing(city, car.x, car.z), c.aim);
-        const [a, b] = c.path.map(n => crossing(city, n));
-        if (b && gap(a, b) > gap(car, b)) c.path.shift();
+      if (!patrol.path?.length || patrol.aim !== nearestCrossing(city, at.x, at.z)) {
+        patrol.aim = nearestCrossing(city, at.x, at.z);
+        patrol.path = route(city, nearestCrossing(city, car.x, car.z), patrol.aim);
+        const [a, b] = patrol.path.map(n => crossing(city, n));
+        if (b && gap(a, b) > gap(car, b)) patrol.path.shift();
       }
-      while (c.path.length && gap(car, crossing(city, c.path[0])) < 8) c.path.shift();
-      if (c.path.length) to = crossing(city, c.path[0]);
+      while (patrol.path.length && gap(car, crossing(city, patrol.path[0])) < 8) patrol.path.shift();
+      if (patrol.path.length) to = crossing(city, patrol.path[0]);
     }
     // Stryker disable EqualityOperator: a measured angle is never exactly the limit
     const { steer, off } = towards(car, to.x, to.z);
     const slow = Math.abs(off) > 0.7;
-    const close = !me.car && d < 9;
+    const close = !me.car && range < 9;
     // Stryker restore EqualityOperator
-    c.stuck = speedOf(car) < 1 && !close ? c.stuck + dt : Math.max(0, c.stuck - dt);
-    if (c.stuck > 1.2) c.back = 1;
-    c.back = Math.max(0, (c.back ?? 0) - dt);
-    if (c.back) c.stuck = 0;
+    patrol.stuck = speedOf(car) < 1 && !close ? patrol.stuck + dt : Math.max(0, patrol.stuck - dt);
+    if (patrol.stuck > 1.2) patrol.back = 1;
+    patrol.back = Math.max(0, (patrol.back ?? 0) - dt);
+    if (patrol.back) patrol.stuck = 0;
     drive(
       car,
-      c.back
+      patrol.back
         ? { gas: -1, steer: -steer }
         : {
             gas: close
               ? ahead(car) > 1
                 ? -1
                 : 0
-              : !me.car && d < 30 && speedOf(car) > 3 + (d - 9) * 0.6
+              : !me.car && range < 30 && speedOf(car) > 3 + (range - 9) * 0.6
                 ? -1
                 : slow && speedOf(car) > 9
                   ? -0.6
@@ -3831,32 +3836,32 @@ function hunt(w, dt) {
           },
       dt,
     );
-    if (speedOf(car) < 3 && d < 12 && (!me.car || speedOf(me.car) < 3)) {
-      c.out = newPerson(car.x + Math.sin(car.angle) * 1.9, car.z - Math.cos(car.angle) * 1.9, 0);
-      Object.assign(c.out, { cop: true, hp: 40, cool: 0.8 });
-      w.people.push(c.out);
+    if (speedOf(car) < 3 && range < 12 && (!me.car || speedOf(me.car) < 3)) {
+      patrol.out = newPerson(car.x + Math.sin(car.angle) * 1.9, car.z - Math.cos(car.angle) * 1.9, 0);
+      Object.assign(patrol.out, { cop: true, hp: 40, cool: 0.8 });
+      world.people.push(patrol.out);
     }
   }
   let held = false;
-  for (const c of w.police) {
-    const o = c.out;
-    if (!o || o.state === 'dead') continue;
-    const d = gap(o, at);
+  for (const patrol of world.police) {
+    const officer = patrol.out;
+    if (!officer || officer.state === 'dead') continue;
+    const d = gap(officer, at);
     if (!level || (d > 32 && me.car)) {
-      o.cop = false;
-      o.state = 'walk';
-      c.out = null;
-      c.leave = !level;
+      officer.cop = false;
+      officer.state = 'walk';
+      patrol.out = null;
+      patrol.leave = !level;
       continue;
     } // back on the beat
-    o.angle = Math.atan2(at.z - o.z, at.x - o.x);
-    o.state = 'duty';
+    officer.angle = Math.atan2(at.z - officer.z, at.x - officer.x);
+    officer.state = 'duty';
     if (d < 1.6 + (me.car ? 1.5 : 0) && (!me.car || speedOf(me.car) < 2)) held = true;
-    else if (level === 1 || d > 16) go(city, o, 5.4, dt);
-    o.cool -= dt;
-    if (level > 1 && d < 26 && o.cool <= 0) {
-      o.cool = level > 3 ? 0.35 : 0.9;
-      fire(w, o, o.angle + (w.roll(21) - 10) / 100, level > 4 ? 'rattler' : 'pistol', false);
+    else if (level === 1 || d > 16) go(city, officer, 5.4, dt);
+    officer.cool -= dt;
+    if (level > 1 && d < 26 && officer.cool <= 0) {
+      officer.cool = level > 3 ? 0.35 : 0.9;
+      fire(world, officer, officer.angle + (world.roll(21) - 10) / 100, level > 4 ? 'rattler' : 'pistol', false);
     }
   }
   me.held = held ? me.held + dt : 0;
@@ -3864,83 +3869,85 @@ function hunt(w, dt) {
     me.down = 3;
     me.end = 'held';
     me.car = null;
-    say_(w, 'down', { how: 'held' });
+    say_(world, 'down', { how: 'held' });
   }
-  w.unseen = seen ? 0 : w.unseen + dt;
-  if (w.unseen > LOST) w.heat = Math.max(0, w.heat - dt * (3 + w.heat * 0.05));
+  world.unseen = seen ? 0 : world.unseen + dt;
+  if (world.unseen > LOST) world.heat = Math.max(0, world.heat - dt * (3 + world.heat * 0.05));
 }
 
 // Armed people who are after the player, and those out on an errand of the story's.
-function cast(w, dt) {
-  const at = spotOf(w);
-  for (const p of w.people) {
-    if (p.state === 'dead') continue;
-    if (p.to) {
-      errand(w, p, dt);
+function cast(world, dt) {
+  const at = spotOf(world);
+  for (const person of world.people) {
+    if (person.state === 'dead') continue;
+    if (person.to) {
+      errand(world, person, dt);
       continue;
     }
-    if (p.friend) {
-      help(w, p, dt);
+    if (person.friend) {
+      help(world, person, dt);
       continue;
     }
-    if (!p.foe) continue;
-    const d = gap(p, at);
-    p.state = 'duty';
-    p.cool -= dt;
-    if (w.me.down || d > 34) continue;
-    p.angle = Math.atan2(at.z - p.z, at.x - p.x);
-    if (d > 14) go(w.city, p, 3, dt);
-    if (d < 24 && p.cool <= 0) {
-      p.cool = 1.4 + w.roll(9) / 10;
-      fire(w, p, p.angle + (w.roll(21) - 10) / 60, 'pistol', false);
+    if (!person.foe) continue;
+    const d = gap(person, at);
+    person.state = 'duty';
+    person.cool -= dt;
+    if (world.me.down || d > 34) continue;
+    person.angle = Math.atan2(at.z - person.z, at.x - person.x);
+    if (d > 14) go(world.city, person, 3, dt);
+    if (d < 24 && person.cool <= 0) {
+      person.cool = 1.4 + world.roll(9) / 10;
+      fire(world, person, person.angle + (world.roll(21) - 10) / 60, 'pistol', false);
     }
   }
 }
 
 // Friends stay close to the player and shoot at whoever is after both.
-function help(w, p, dt) {
-  const at = spotOf(w);
-  const foe = w.people.filter(f => f.foe && f.state !== 'dead' && gap(f, p) < 28).sort((a, b) => gap(a, p) - gap(b, p))[0];
+function help(world, person, dt) {
+  const at = spotOf(world);
+  const foe = world.people
+    .filter(f => f.foe && f.state !== 'dead' && gap(f, person) < 28)
+    .sort((a, b) => gap(a, person) - gap(b, person))[0];
   const to = foe ?? at;
-  p.state = 'duty';
-  p.cool -= dt;
-  p.angle = Math.atan2(to.z - p.z, to.x - p.x);
-  if (gap(p, to) > (foe ? 15 : 5)) go(w.city, p, 5, dt);
-  if (foe && p.cool <= 0) {
-    p.cool = 0.7 + w.roll(5) / 10;
-    fire(w, p, p.angle + (w.roll(21) - 10) / 90, 'pistol', false, true);
+  person.state = 'duty';
+  person.cool -= dt;
+  person.angle = Math.atan2(to.z - person.z, to.x - person.x);
+  if (gap(person, to) > (foe ? 15 : 5)) go(world.city, person, 5, dt);
+  if (foe && person.cool <= 0) {
+    person.cool = 0.7 + world.roll(5) / 10;
+    fire(world, person, person.angle + (world.roll(21) - 10) / 90, 'pistol', false, true);
   }
 }
 
 // Along the pavements beside the streets, from crossing to crossing.
-function errand(w, p, dt) {
-  const { city } = w;
-  p.path ??= route(city, nearestCrossing(city, p.x, p.z), p.to.n);
-  let to = p.to;
-  if (p.path.length) {
-    const c = crossing(city, p.path[0]);
+function errand(world, person, dt) {
+  const { city } = world;
+  person.path ??= route(city, nearestCrossing(city, person.x, person.z), person.to.n);
+  let to = person.to;
+  if (person.path.length) {
+    const c = crossing(city, person.path[0]);
     to = { x: c.x + 1.5 * TILE, z: c.z + 1.5 * TILE };
     if (tileAt(city, to.x, to.z) !== PAVEMENT) to = { x: c.x - 1.5 * TILE, z: c.z - 1.5 * TILE };
-    if (gap(p, to) < 1.5) {
-      p.path.shift();
+    if (gap(person, to) < 1.5) {
+      person.path.shift();
       return;
     }
   }
-  if (gap(p, to) < 0.5) return;
-  p.angle = Math.atan2(to.z - p.z, to.x - p.x);
-  p.state = 'errand';
-  go(city, p, 2.6, dt);
+  if (gap(person, to) < 0.5) return;
+  person.angle = Math.atan2(to.z - person.z, to.x - person.x);
+  person.state = 'errand';
+  go(city, person, 2.6, dt);
 }
 
 // Back on their feet: at a hospital street after dying, by the station after an arrest. The odds settle.
-function wake(w) {
-  const { me, city } = w;
+function wake(world) {
+  const { me, city } = world;
   const n = me.end === 'held' ? city.xs.length - 2 : 1 + city.xs.length;
-  const p = crossing(city, n);
-  w.odds = me.end === 'held' ? Math.max(1, Math.floor(w.odds / 2)) : 1;
+  const corner = crossing(city, n);
+  world.odds = me.end === 'held' ? Math.max(1, Math.floor(world.odds / 2)) : 1;
   Object.assign(me, {
-    x: p.x + 1.5 * TILE,
-    z: p.z + 1.5 * TILE,
+    x: corner.x + 1.5 * TILE,
+    z: corner.z + 1.5 * TILE,
     hp: 100,
     armour: 0,
     car: null,
@@ -3950,23 +3957,23 @@ function wake(w) {
     down: 0,
     end: null,
   });
-  w.heat = 0;
-  w.truce = false;
-  w.police.forEach(c => {
+  world.heat = 0;
+  world.truce = false;
+  world.police.forEach(c => {
     c.leave = true;
   });
-  w.shots.length = 0;
-  say_(w, 'awake');
+  world.shots.length = 0;
+  say_(world, 'awake');
 }
 
 // input: { x, y: which way to walk, screen-wise; gas, steer, hand; shoot; aim: an angle or null }.
-function tick(w, input, dt) {
-  const { me, city, roll } = w;
-  w.time += dt;
+function tick(world, input, dt) {
+  const { me, city, roll } = world;
+  world.time += dt;
   me.cool = Math.max(0, me.cool - dt);
   if (me.down) {
     me.down -= dt;
-    if (me.down <= 0) wake(w);
+    if (me.down <= 0) wake(world);
   } else if (me.car) {
     drive(me.car, input, dt);
     me.x = me.car.x;
@@ -3984,146 +3991,151 @@ function tick(w, input, dt) {
     me.ammo[me.gun]--;
     const c = me.car;
     const side = me.angle + (c ? Math.PI / 2 : 0);
-    fire(w, c ? { x: c.x + Math.cos(side) * 1.4, z: c.z + Math.sin(side) * 1.4 } : me, input.aim ?? me.angle, me.gun, true);
+    fire(world, c ? { x: c.x + Math.cos(side) * 1.4, z: c.z + Math.sin(side) * 1.4 } : me, input.aim ?? me.angle, me.gun, true);
     if (!me.ammo[me.gun]) me.gun = Object.keys(GUNS).find(k => me.ammo[k] > 0) ?? null;
   }
 
-  const at = spotOf(w);
-  const bodies = w.cars.filter(c => gap(c, at) < 140).flatMap(c => circles(c).map(o => ({ ...o, car: c })));
-  const feet = w.people.filter(p => p.state !== 'dead').map(p => ({ x: p.x, z: p.z, r: 0.7 }));
+  const at = spotOf(world);
+  const bodies = world.cars.filter(c => gap(c, at) < 140).flatMap(c => circles(c).map(o => ({ ...o, car: c })));
+  const feet = world.people.filter(p => p.state !== 'dead').map(p => ({ x: p.x, z: p.z, r: 0.7 }));
   if (!me.car && !me.down) feet.push({ x: me.x, z: me.z, r: 0.7 });
-  for (const d of w.drivers) {
-    if (d.car.wreck || d.car.burning) {
-      d.gone = true;
+  for (const motorist of world.drivers) {
+    if (motorist.car.wreck || motorist.car.burning) {
+      motorist.gone = true;
       continue;
     }
-    drive(d.car, driver(city, d, [...bodies.filter(o => o.car !== d.car), ...feet], w.time, roll, dt), dt);
+    drive(motorist.car, driver(city, motorist, [...bodies.filter(o => o.car !== motorist.car), ...feet], world.time, roll, dt), dt);
   }
-  for (const d of w.drivers)
-    if (d.gone) {
-      const p = newPerson(d.car.x + Math.sin(d.car.angle) * 1.9, d.car.z - Math.cos(d.car.angle) * 1.9, roll(3));
-      scare(p, d.car.x, d.car.z, 6);
-      if (!d.car.wreck) w.people.push(p);
+  for (const motorist of world.drivers)
+    if (motorist.gone) {
+      const person = newPerson(
+        motorist.car.x + Math.sin(motorist.car.angle) * 1.9,
+        motorist.car.z - Math.cos(motorist.car.angle) * 1.9,
+        roll(3),
+      );
+      scare(person, motorist.car.x, motorist.car.z, 6);
+      if (!motorist.car.wreck) world.people.push(person);
     }
-  w.drivers = w.drivers.filter(d => !d.gone);
-  hunt(w, dt);
-  cast(w, dt);
-  const busy = new Set([me.car, ...w.drivers.map(d => d.car), ...w.police.map(c => c.car)]);
-  for (const c of w.cars) {
-    if (!busy.has(c) && (speedOf(c) > 0.01 || c.spin)) drive(c, { hand: true }, dt);
-    const hard = speedOf(c) || c.spin ? hitWalls(city, c) : 0;
+  world.drivers = world.drivers.filter(d => !d.gone);
+  hunt(world, dt);
+  cast(world, dt);
+  const busy = new Set([me.car, ...world.drivers.map(d => d.car), ...world.police.map(c => c.car)]);
+  for (const car of world.cars) {
+    if (!busy.has(car) && (speedOf(car) > 0.01 || car.spin)) drive(car, { hand: true }, dt);
+    const hard = speedOf(car) || car.spin ? hitWalls(city, car) : 0;
     if (hard > 4) {
-      harmCar(w, c, harm(hard), c === me.car);
-      say_(w, 'crash', { x: c.x, z: c.z, hard, mine: c === me.car });
-      if (c === me.car) harmMe(w, Math.max(0, hard - 14));
+      harmCar(world, car, harm(hard), car === me.car);
+      say_(world, 'crash', { x: car.x, z: car.z, hard, mine: car === me.car });
+      if (car === me.car) harmMe(world, Math.max(0, hard - 14));
     }
-    if (burn(c, dt)) {
-      const mine = c.blame;
-      if (c === me.car) {
+    if (burn(car, dt)) {
+      const mine = car.blame;
+      if (car === me.car) {
         me.car = null;
-        harmMe(w, 200);
+        harmMe(world, 200);
       }
-      blast(w, c.x, c.z, mine);
+      blast(world, car.x, car.z, mine);
       if (mine) {
-        w.tally.cars++;
-        earn(w, 25, c);
-        crime(w, 8);
+        world.tally.cars++;
+        earn(world, 25, car);
+        crime(world, 8);
       }
     }
   }
-  const quick = new Map(w.cars.map(c => [c, speedOf(c)]));
-  for (let i = 0; i < w.cars.length; i++)
+  const quick = new Map(world.cars.map(c => [c, speedOf(c)]));
+  for (let i = 0; i < world.cars.length; i++)
     // Stryker disable EqualityOperator: a car never hits itself, as every push would be nought
     for (let j = 0; j < i; j++) {
       // Stryker restore EqualityOperator
-      const a = w.cars[i];
-      const b = w.cars[j];
+      const a = world.cars[i];
+      const b = world.cars[j];
       const hard = collide(a, b);
       if (hard < 4) continue;
       const mine = a === me.car || b === me.car;
-      harmCar(w, a, harm(hard) / CARS[a.kind].heavy ** 0.5, mine);
-      harmCar(w, b, harm(hard) / CARS[b.kind].heavy ** 0.5, mine);
-      say_(w, 'crash', { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, hard, mine });
+      harmCar(world, a, harm(hard) / CARS[a.kind].heavy ** 0.5, mine);
+      harmCar(world, b, harm(hard) / CARS[b.kind].heavy ** 0.5, mine);
+      say_(world, 'crash', { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, hard, mine });
       // Whoever drove faster is to blame: being rammed by the police is no crime.
       const other = a === me.car ? b : a;
       if (mine) {
-        if (quick.get(me.car) > quick.get(other)) crime(w, w.police.some(c => c.car === other) ? 6 : 1.5);
-        harmMe(w, Math.max(0, hard - 16));
+        if (quick.get(me.car) > quick.get(other)) crime(world, world.police.some(c => c.car === other) ? 6 : 1.5);
+        harmMe(world, Math.max(0, hard - 16));
       }
     }
-  for (const p of w.people) {
-    if (p.state === 'dead') continue;
-    if (p.state !== 'duty' && p.state !== 'errand') stroll(city, p, roll, dt);
-    for (const c of w.cars) {
-      if (Math.abs(c.x - p.x) > 30 || Math.abs(c.z - p.z) > 30) continue;
-      const v = struck(c, p);
+  for (const person of world.people) {
+    if (person.state === 'dead') continue;
+    if (person.state !== 'duty' && person.state !== 'errand') stroll(city, person, roll, dt);
+    for (const car of world.cars) {
+      if (Math.abs(car.x - person.x) > 30 || Math.abs(car.z - person.z) > 30) continue;
+      const v = struck(car, person);
       if (v > 3.5) {
-        if (wound(p, v * 3.2)) kill(w, p, c === me.car, 'car');
+        if (wound(person, v * 3.2)) kill(world, person, car === me.car, 'car');
         else {
-          say_(w, 'thump', { x: p.x, z: p.z });
-          if (c === me.car) crime(w, 3);
+          say_(world, 'thump', { x: person.x, z: person.z });
+          if (car === me.car) crime(world, 3);
         }
-        p.x += c.vx * 0.05;
-        p.z += c.vz * 0.05;
-      } else if (v >= 0 && !p.to) {
-        p.round = 0.6;
-        const d = gap(p, c) || 1;
-        tread(city, p, ((p.x - c.x) / d) * 0.12, ((p.z - c.z) / d) * 0.12);
-      } else if (c === me.car && p.state !== 'duty' && p.state !== 'errand' && p.state !== 'flee' && dodge(c, p)) p.shout = w.time;
+        person.x += car.vx * 0.05;
+        person.z += car.vz * 0.05;
+      } else if (v >= 0 && !person.to) {
+        person.round = 0.6;
+        const d = gap(person, car) || 1;
+        tread(city, person, ((person.x - car.x) / d) * 0.12, ((person.z - car.z) / d) * 0.12);
+      } else if (car === me.car && person.state !== 'duty' && person.state !== 'errand' && person.state !== 'flee' && dodge(car, person))
+        person.shout = world.time;
     }
   }
   if (!me.car && !me.down)
-    for (const c of w.cars) {
-      const v = struck(c, me);
+    for (const car of world.cars) {
+      const v = struck(car, me);
       if (v > 3.5) {
-        harmMe(w, v * 2.5);
-        tread(city, me, c.vx * 0.08, c.vz * 0.08);
+        harmMe(world, v * 2.5);
+        tread(city, me, car.vx * 0.08, car.vz * 0.08);
       } else if (v >= 0) {
-        const d = gap(me, c) || 1;
-        tread(city, me, ((me.x - c.x) / d) * 0.1, ((me.z - c.z) / d) * 0.1);
+        const d = gap(me, car) || 1;
+        tread(city, me, ((me.x - car.x) / d) * 0.1, ((me.z - car.z) / d) * 0.1);
       }
     }
-  flyShots(w, dt);
-  for (const c of w.crates) {
-    if (c.back) {
-      c.back = Math.max(0, c.back - dt);
+  flyShots(world, dt);
+  for (const crate of world.crates) {
+    if (crate.back) {
+      crate.back = Math.max(0, crate.back - dt);
       continue;
     }
-    if (me.down || gap(c, at) > (me.car ? 2.4 : 1.4)) continue;
-    c.back = 60;
-    if (c.what === 'health') me.hp = 100;
-    else if (c.what === 'armour') me.armour = 100;
+    if (me.down || gap(crate, at) > (me.car ? 2.4 : 1.4)) continue;
+    crate.back = 60;
+    if (crate.what === 'health') me.hp = 100;
+    else if (crate.what === 'armour') me.armour = 100;
     else {
-      me.ammo[c.what] += GUNS[c.what].crate;
-      me.gun = c.what;
+      me.ammo[crate.what] += GUNS[crate.what].crate;
+      me.gun = crate.what;
     }
-    say_(w, 'crate', { kind: c.what });
+    say_(world, 'crate', { kind: crate.what });
   }
 
-  for (const s of w.sprays) {
+  for (const s of world.sprays) {
     s.back = Math.max(0, s.back - dt);
-    if (me.car && !s.back && gap(s, me.car) < 4 && speedOf(me.car) < 8 && (w.heat || me.car.hp < CARS[me.car.kind].hp)) {
+    if (me.car && !s.back && gap(s, me.car) < 4 && speedOf(me.car) < 8 && (world.heat || me.car.hp < CARS[me.car.kind].hp)) {
       s.back = 30;
-      w.heat = 0;
+      world.heat = 0;
       me.car.hp = CARS[me.car.kind].hp;
       me.car.coat = (me.car.coat ?? 0) + 1;
-      w.police.forEach(c => {
+      world.police.forEach(c => {
         if (gap(c.car, me.car) > 25) c.leave = true;
       });
-      say_(w, 'spray', { x: s.x, z: s.z });
+      say_(world, 'spray', { x: s.x, z: s.z });
     }
   }
 
   // The city goes on only around the player: what is far away and out of sight makes room for something new.
   const away = c => gap(c, at) > GONE;
-  w.drivers = w.drivers.filter(d => {
+  world.drivers = world.drivers.filter(d => {
     if (away(d.car)) {
       d.car.gone = true;
       return false;
     }
     return true;
   });
-  w.police = w.police.filter(c => {
+  world.police = world.police.filter(c => {
     if (away(c.car) || (c.leave && gap(c.car, at) > 60) || (c.out?.state === 'dead' && gap(c.car, at) > 60)) {
       c.car.gone = true;
       if (c.out) c.out.cop = false;
@@ -4131,10 +4143,10 @@ function tick(w, input, dt) {
     }
     return true;
   });
-  w.cars = w.cars.filter(c => c.kept || !(c.gone || (c.wreck && gap(c, at) > 70)));
-  w.people = w.people.filter(p => (p.kept || gap(p, at) < GONE) && !(p.state === 'dead' && (p.clock += dt) > 40));
-  if (w.drivers.length < TRAFFIC && roll(6) === 0) addDriver(w, 70);
-  if (w.people.filter(p => p.state !== 'dead').length < PEOPLE && roll(6) === 0) addPerson(w, NEAR);
+  world.cars = world.cars.filter(c => c.kept || !(c.gone || (c.wreck && gap(c, at) > 70)));
+  world.people = world.people.filter(p => (p.kept || gap(p, at) < GONE) && !(p.state === 'dead' && (p.clock += dt) > 40));
+  if (world.drivers.length < TRAFFIC && roll(6) === 0) addDriver(world, 70);
+  if (world.people.filter(p => p.state !== 'dead').length < PEOPLE && roll(6) === 0) addPerson(world, NEAR);
 }
 // The Long Odds: phones, jobs, factions and the odds. No drawing in here. A job is a list of steps, and each step is data;
 // the words for it are in words.js, under j_<job> (its name), b_<job> (who says what) and s_<job><step> (what to do now).
@@ -4303,14 +4315,14 @@ function places(city) {
 
 const newStory = () => ({ done: [], respect: { local: 0, halcyon: 0, magpies: 0, vigil: 0 }, job: null, end: null, tries: 0 });
 // After two, three and four failures in a row a job gets easier: a fifth more time, a fifth fewer people and police each time,
-// and at last whatever hits you does a fifth less harm (w.mild). How many tries went wrong is kept in s.tries, and only the next job can be tried, so it is always about that one.
-const easing = s => Math.min(3, Math.max(0, s.tries - 1));
-const more = (s, much) => (much * (5 + easing(s))) / 5;
-const fewer = (s, many) => Math.round((many * (5 - easing(s))) / 5);
-const nextJob = s => JOBS.find(j => !s.done.includes(j.id)) ?? null;
+// and at last whatever hits you does a fifth less harm (world.mild). How many tries went wrong is kept in tale.tries, and only the next job can be tried, so it is always about that one.
+const easing = tale => Math.min(3, Math.max(0, tale.tries - 1));
+const more = (tale, much) => (much * (5 + easing(tale))) / 5;
+const fewer = (tale, many) => Math.round((many * (5 - easing(tale))) / 5);
+const nextJob = tale => JOBS.find(j => !tale.done.includes(j.id)) ?? null;
 // Whose phone rings for a job: a faction's own, or for some jobs whoever respects you most.
-const giver = (s, job) =>
-  job.by === 'any' || job.by === 'best' ? FACTIONS.reduce((a, b) => (s.respect[b] > s.respect[a] ? b : a)) : job.by;
+const giver = (tale, job) =>
+  job.by === 'any' || job.by === 'best' ? FACTIONS.reduce((a, b) => (tale.respect[b] > tale.respect[a] ? b : a)) : job.by;
 const RINGS = {
   exchange: 'phone1',
   nobody: 'park',
@@ -4321,130 +4333,130 @@ const RINGS = {
   vigil: 'hall',
 };
 
-const respectOf = (s, who, by) => {
-  s.respect[who] = Math.max(-100, Math.min(100, s.respect[who] + by));
+const respectOf = (tale, who, by) => {
+  tale.respect[who] = Math.max(-100, Math.min(100, tale.respect[who] + by));
 };
 
 // How many factions can't stand you. The odds lengthen by one with each job, and by one more for each of these.
-const hated = s => FACTIONS.filter(f => s.respect[f] <= -30).length;
+const hated = tale => FACTIONS.filter(f => tale.respect[f] <= -30).length;
 
 const near = (a, b, r) => Math.hypot(a.x - b.x, a.z - b.z) < r;
-const tell_ = (w, what, more = {}) => w.events.push({ what, ...more });
+const tell_ = (world, what, more = {}) => world.events.push({ what, ...more });
 
-function startJob(w, s, map) {
-  const job = nextJob(s);
-  s.job = { id: job.id, by: giver(s, job), step: -1, car: null, cast: [], pals: [] };
-  w.mild = easing(s) === 3;
-  tell_(w, 'job', { id: job.id, by: s.job.by });
-  nextStep(w, s, map);
+function startJob(world, tale, map) {
+  const job = nextJob(tale);
+  tale.job = { id: job.id, by: giver(tale, job), step: -1, car: null, cast: [], pals: [] };
+  world.mild = easing(tale) === 3;
+  tell_(world, 'job', { id: job.id, by: tale.job.by });
+  nextStep(world, tale, map);
 }
 
-const stepOf = s => JOBS.find(j => j.id === s.job.id).steps[s.job.step];
-function nextStep(w, s, map) {
-  const { job } = s;
+const stepOf = tale => JOBS.find(j => j.id === tale.job.id).steps[tale.job.step];
+function nextStep(world, tale, map) {
+  const { job } = tale;
   const all = JOBS.find(j => j.id === job.id);
   job.step++;
-  const step = stepOf(s);
+  const step = stepOf(tale);
   if (!step) {
-    finish(w, s, all);
+    finish(world, tale, all);
     return;
   }
   Object.assign(job, {
-    left: step.secs ? (step.do === 'hold' || step.soft ? step.secs : more(s, step.secs)) : (step.par ?? null),
+    left: step.secs ? (step.do === 'hold' || step.soft ? step.secs : more(tale, step.secs)) : (step.par ?? null),
     got: 0,
     seen: [],
     near: -7,
     there: false,
-    from: w.tally.people,
+    from: world.tally.people,
   });
-  w.truce = ['fight', 'hold', 'choose'].includes(step.do);
-  if (w.truce) w.heat = 0;
+  world.truce = ['fight', 'hold', 'choose'].includes(step.do);
+  if (world.truce) world.heat = 0;
   if (step.heat) {
-    w.heat = Math.max(w.heat, fewer(s, step.heat));
-    if (step.vest) w.me.hp = w.me.armour = 100;
+    world.heat = Math.max(world.heat, fewer(tale, step.heat));
+    if (step.vest) world.me.hp = world.me.armour = 100;
   }
   if (step.do === 'take') {
-    const at = beside(w.city, map[step.at]);
+    const at = beside(world.city, map[step.at]);
     job.car = Object.assign(newCar(step.kind, at.x, at.z, 0), { kept: true });
-    w.cars = w.cars.filter(c => c === w.me.car || !near(c, at, 7));
-    w.cars.push(job.car);
+    world.cars = world.cars.filter(c => c === world.me.car || !near(c, at, 7));
+    world.cars.push(job.car);
   }
-  if ((step.do === 'fight' || step.do === 'hold') && !w.me.gun) {
-    w.me.gun = 'pistol';
-    w.me.ammo.pistol = 60;
-    tell_(w, 'crate', { kind: 'pistol' });
+  if ((step.do === 'fight' || step.do === 'hold') && !world.me.gun) {
+    world.me.gun = 'pistol';
+    world.me.ammo.pistol = 60;
+    tell_(world, 'crate', { kind: 'pistol' });
   } // someone left it by the phone
   if (step.do === 'fight') {
-    job.cast = band(w, map[step.at], fewer(s, step.n), 9);
-    if (step.friends) job.pals = pals(w, Math.max(1, Math.floor(s.respect[job.by] / 20)) + Math.min(4, s.tries));
+    job.cast = band(world, map[step.at], fewer(tale, step.n), 9);
+    if (step.friends) job.pals = pals(world, Math.max(1, Math.floor(tale.respect[job.by] / 20)) + Math.min(4, tale.tries));
   }
   if (step.do === 'trail') {
     const at = map[step.from];
     const p = Object.assign(newPerson(at.x, at.z, 1), { kept: true, to: map[step.to], state: 'errand' });
-    w.people.push(p);
+    world.people.push(p);
     job.cast = [p];
   }
-  tell_(w, 'step', { id: job.id, n: job.step });
+  tell_(world, 'step', { id: job.id, n: job.step });
 }
 
 // The pavement a few metres along from a corner, where a car can wait.
 const beside = (city, at) => ({ x: at.x + Math.sign(at.x - crossing(city, at.n).x) * 6, z: at.z });
 // Armed people who wait near a spot.
-function band(w, at, n, wide) {
+function band(world, at, n, wide) {
   return Array.from({ length: n }, (_, k) => {
     const a = k * 2.4;
     const d = 2 + (k / n) * wide;
     let x = at.x + Math.cos(a) * d;
     let z = at.z + Math.sin(a) * d;
-    if (![ROAD, PAVEMENT, PARK].includes(tileAt(w.city, x, z))) {
+    if (![ROAD, PAVEMENT, PARK].includes(tileAt(world.city, x, z))) {
       x = at.x;
       z = at.z;
     }
     const p = Object.assign(newPerson(x, z, 2), { foe: true, kept: true, hp: 24, state: 'duty', cool: 1 + k * 0.2 });
-    w.people.push(p);
+    world.people.push(p);
     return p;
   });
 }
 
 // The faction that thinks most of you sends people along: the better it thinks of you, the more, and one more after each try that went wrong.
-function pals(w, n) {
-  return band(w, spotOf(w), n, 4).map(p => Object.assign(p, { foe: false, friend: true, look: 0, hp: 60 }));
+function pals(world, n) {
+  return band(world, spotOf(world), n, 4).map(p => Object.assign(p, { foe: false, friend: true, look: 0, hp: 60 }));
 }
 
-function finish(w, s, all) {
-  const { job } = s;
-  s.done.push(job.id);
-  w.truce = w.mild = false;
-  s.job = null;
-  s.tries = 0;
+function finish(world, tale, all) {
+  const { job } = tale;
+  tale.done.push(job.id);
+  world.truce = world.mild = false;
+  tale.job = null;
+  tale.tries = 0;
   release(job);
   if (FACTIONS.includes(job.by)) {
-    respectOf(s, job.by, 25);
-    respectOf(s, RIVAL[job.by], -15);
+    respectOf(tale, job.by, 25);
+    respectOf(tale, RIVAL[job.by], -15);
   }
-  w.money += all.pay * w.odds;
-  w.odds = Math.min(20, w.odds + 1 + hated(s));
-  tell_(w, 'done', { id: job.id, pay: all.pay });
+  world.money += all.pay * world.odds;
+  world.odds = Math.min(20, world.odds + 1 + hated(tale));
+  tell_(world, 'done', { id: job.id, pay: all.pay });
 }
 
-function fail(w, s, why) {
-  const { job } = s;
+function fail(world, tale, why) {
+  const { job } = tale;
   if (!job) return;
-  if (FACTIONS.includes(job.by)) respectOf(s, job.by, -5);
+  if (FACTIONS.includes(job.by)) respectOf(tale, job.by, -5);
   release(job);
-  w.truce = w.mild = false;
-  s.job = null;
-  s.tries++;
-  tell_(w, 'failed', { id: job.id, why });
+  world.truce = world.mild = false;
+  tale.job = null;
+  tale.tries++;
+  tell_(world, 'failed', { id: job.id, why });
 }
 
 // A way out for someone stuck, between two jobs: on foot by the first phone. The car stays behind, and nothing else changes.
-function walkHome(w, s, map) {
+function walkHome(world, tale, map) {
   const { x, z } = map.phone1;
-  if (s.job || w.me.down) return false;
-  w.cars = w.cars.filter(c => !(c.wreck && near(c, map.phone1, 7))); // no wreck in the way there
-  Object.assign(w.me, { x, z, car: null });
-  tell_(w, 'home');
+  if (tale.job || world.me.down) return false;
+  world.cars = world.cars.filter(c => !(c.wreck && near(c, map.phone1, 7))); // no wreck in the way there
+  Object.assign(world.me, { x, z, car: null });
+  tell_(world, 'home');
   return true;
 }
 
@@ -4457,15 +4469,15 @@ const release = job => {
 };
 
 // Where the arrow points: a list of spots still to go to.
-function targets(w, s, map) {
-  if (!s.job) {
-    const job = nextJob(s);
-    return job ? [map[RINGS[giver(s, job)]]] : [];
+function targets(world, tale, map) {
+  if (!tale.job) {
+    const job = nextJob(tale);
+    return job ? [map[RINGS[giver(tale, job)]]] : [];
   }
-  const step = stepOf(s);
-  const { job } = s;
+  const step = stepOf(tale);
+  const { job } = tale;
   if (step.do === 'take') return [job.car];
-  if (step.car && typeof step.car === 'string' && w.me.car !== job.car) return [job.car];
+  if (step.car && typeof step.car === 'string' && world.me.car !== job.car) return [job.car];
   if (step.do === 'go' || step.do === 'hold') return [map[step.at]];
   if (step.do === 'rounds') return step.at.filter(p => !job.seen.includes(p)).map(p => map[p]);
   if (step.do === 'race') return [map[step.at[job.got]]];
@@ -4475,103 +4487,103 @@ function targets(w, s, map) {
   return [];
 }
 
-const inside = (w, step) => {
-  const { car } = w.me;
+const inside = (world, step) => {
+  const { car } = world.me;
   return !step.car || (car && (step.car === true || car.kind === step.car));
 };
 
-// Moves the story on after each tick of the city, from what has just happened (w.events) and where everyone is.
-function follow(w, s, map, dt) {
-  const { me } = w;
-  const at = spotOf(w);
-  if (!s.job) return;
-  const { job } = s;
-  const step = stepOf(s);
-  const happened = w.events;
+// Moves the story on after each tick of the city, from what has just happened (world.events) and where everyone is.
+function follow(world, tale, map, dt) {
+  const { me } = world;
+  const at = spotOf(world);
+  if (!tale.job) return;
+  const { job } = tale;
+  const step = stepOf(tale);
+  const happened = world.events;
   if (happened.some(e => e.what === 'down')) {
-    fail(w, s, 'down');
+    fail(world, tale, 'down');
     return;
   }
-  if (job.car?.wreck && (step.do === 'take' || step.car)) return fail(w, s, 'wreck');
-  if (step.clean && w.tally.people > job.from) return fail(w, s, 'dead');
+  if (job.car?.wreck && (step.do === 'take' || step.car)) return fail(world, tale, 'wreck');
+  if (step.clean && world.tally.people > job.from) return fail(world, tale, 'dead');
   if (step.do === 'hold') job.there ||= near(at, map[step.at], 14); // its clock starts when you get there
   if (job.left !== null && (step.do !== 'hold' || job.there)) job.left = Math.max(0, job.left - dt);
   const late = job.left === 0;
   const stopped = !me.car || speedOf(me.car) < 6;
   let ok = false;
   if (step.do === 'take') ok = me.car === job.car;
-  if (step.do === 'go') ok = inside(w, step) && near(at, map[step.at], 8) && stopped;
+  if (step.do === 'go') ok = inside(world, step) && near(at, map[step.at], 8) && stopped;
   if (step.do === 'rounds') {
     const here = step.at.find(p => !job.seen.includes(p) && near(at, map[p], 9));
-    if (here && inside(w, step) && stopped) {
+    if (here && inside(world, step) && stopped) {
       job.seen.push(here);
-      tell_(w, 'stop', { left: step.at.length - job.seen.length });
+      tell_(world, 'stop', { left: step.at.length - job.seen.length });
     }
     ok = job.seen.length === step.at.length;
   }
   if (step.do === 'race') {
-    if (inside(w, step) && near(at, map[step.at[job.got]], 13)) {
+    if (inside(world, step) && near(at, map[step.at[job.got]], 13)) {
       job.got++;
-      tell_(w, 'stop', { left: step.at.length - job.got });
+      tell_(world, 'stop', { left: step.at.length - job.got });
     }
     ok = job.got === step.at.length;
-    if (ok) s.won = !late;
+    if (ok) tale.won = !late;
   }
   if (step.do === 'crash') {
     job.got += happened.filter(e => e.what === 'crash' && e.mine && e.hard > 7).length;
     ok = job.got >= step.n;
   }
   if (step.do === 'fight') ok = job.cast.every(p => p.state === 'dead');
-  if (step.do === 'shake') ok = wanted(w) === 0;
+  if (step.do === 'shake') ok = wanted(world) === 0;
   if (step.do === 'hold') {
     if (!job.there) return;
     if (!near(at, map[step.at], 26)) {
       job.seen.push(0);
-      if (job.seen.length * dt > 6) return fail(w, s, 'left');
+      if (job.seen.length * dt > 6) return fail(world, tale, 'left');
     } else job.seen = [];
-    const n = fewer(s, step.n);
+    const n = fewer(tale, step.n);
     const due = Math.floor((1 - job.left / step.secs) * n * 1.2);
     while (job.got < Math.min(n, due)) {
       job.got++;
       const from = map[step.at];
-      job.cast.push(...band(w, { x: from.x + (job.got % 2 ? 22 : -22), z: from.z }, 1, 4));
+      job.cast.push(...band(world, { x: from.x + (job.got % 2 ? 22 : -22), z: from.z }, 1, 4));
     }
     ok = late;
   }
   if (step.do === 'trail') {
     const [p] = job.cast;
     const d = Math.hypot(p.x - at.x, p.z - at.z);
-    if (p.state === 'dead') return fail(w, s, 'lost');
+    if (p.state === 'dead') return fail(world, tale, 'lost');
     job.near = d < 7 || job.near < 0 ? job.near + dt : 0; // a few seconds to step back first
-    if (job.near > more(s, 1.2)) {
-      fail(w, s, 'seen');
+    if (job.near > more(tale, 1.2)) {
+      fail(world, tale, 'seen');
       scare(p, at.x, at.z, 9);
       return;
     }
-    if (d > more(s, 55)) return fail(w, s, 'lost');
+    if (d > more(tale, 55)) return fail(world, tale, 'lost');
     ok = near(p, p.to, 9);
   }
   if (step.do === 'choose') {
     const k = step.at.findIndex(p => !me.car && near(me, map[p], 3));
     if (k >= 0) {
-      s.end = step.ends[k];
+      tale.end = step.ends[k];
       ok = true;
     }
   }
   if (!ok) {
-    if (late && !step.soft && step.do !== 'race') fail(w, s, 'time');
+    if (late && !step.soft && step.do !== 'race') fail(world, tale, 'time');
     return;
   }
-  if (step.soft) s.late = late;
+  if (step.soft) tale.late = late;
   if (step.do === 'fight' || step.do === 'hold') me.hp = 100; // they patch you up
   if (step.crush && me.car) {
     const car = me.car;
     Object.assign(me, { car: null, x: at.x + 2.5, z: at.z });
     car.gone = true;
-    w.cars = w.cars.filter(c => c !== car);
-    tell_(w, 'crushed', { x: car.x, z: car.z });
+    world.cars = world.cars.filter(c => c !== car);
+    tell_(world, 'crushed', { x: car.x, z: car.z });
   }
-  nextStep(w, s, map);
+  nextStep(world, tale, map);
 }
 // What the street sounds like: which engines are heard and how loudly, who cries out and in what voice, and how hard a
 // crash rings. No sound is made in here, only the numbers for it. Loudness goes from 0 to 1, side from -1 (left) to 1.
@@ -4618,21 +4630,21 @@ function engines(ears, running, mine, at, dt) {
   const heard = running
     .map(car => {
       if (!ears.engines.has(car)) ears.engines.set(car, { own: own(ears), pace: speedOf(car), work: 0 });
-      const e = ears.engines.get(car);
+      const engine = ears.engines.get(car);
       const k = CARS[car.kind];
       const pace = speedOf(car);
       const rev = revs(car);
       const { low, rough } = ENGINES[car.kind];
       // Stryker disable EqualityOperator: when both are the same there is nothing to catch up with
-      const now = between((pace - e.pace) / dt / k.push, 0, 1);
-      e.pace = pace;
-      e.work += (now - e.work) * (1 - Math.exp(-dt * (now > e.work ? 9 : 3)));
+      const now = between((pace - engine.pace) / dt / k.push, 0, 1);
+      engine.pace = pace;
+      engine.work += (now - engine.work) * (1 - Math.exp(-dt * (now > engine.work ? 9 : 3)));
       // Stryker restore EqualityOperator
       return {
         car,
-        volume: car.wreck ? 0 : (0.16 + (0.24 * pace) / k.top + 0.6 * e.work) * (car === mine ? 1 : nearness(car, at)),
-        pitch: low * (0.92 + 0.16 * e.own) * (1 + 1.5 * rev),
-        tone: 160 + 420 * rev + (500 + 700 * rough) * e.work,
+        volume: car.wreck ? 0 : (0.16 + (0.24 * pace) / k.top + 0.6 * engine.work) * (car === mine ? 1 : nearness(car, at)),
+        pitch: low * (0.92 + 0.16 * engine.own) * (1 + 1.5 * rev),
+        tone: 160 + 420 * rev + (500 + 700 * rough) * engine.work,
         side: car === mine ? 0 : sideOf(car, at),
       };
     })
@@ -4952,24 +4964,24 @@ function hearStreet(on) {
     motors.bus.gain.setTargetAtTime(loud, now, 0.12);
   }
   if (!on) return;
-  const { me } = w;
+  const { me } = world;
   const running = [
-    ...new Set([...w.drivers.map(d => d.car), ...w.police.filter(c => !c.out).map(c => c.car), ...(me.car ? [me.car] : [])]),
+    ...new Set([...world.drivers.map(d => d.car), ...world.police.filter(c => !c.out).map(c => c.car), ...(me.car ? [me.car] : [])]),
   ];
-  const heard = engines(ears, running, me.car, spotOf(w), Math.min(dt, 0.2));
-  for (const v of motors.voices)
-    if (v.car && !heard.some(e => e.car === v.car)) {
-      v.car = null;
-      v.free = now + 0.3;
-      v.hush(now);
+  const heard = engines(ears, running, me.car, spotOf(world), Math.min(dt, 0.2));
+  for (const slot of motors.voices)
+    if (slot.car && !heard.some(e => e.car === slot.car)) {
+      slot.car = null;
+      slot.free = now + 0.3;
+      slot.hush(now);
     }
   for (const e of heard) {
-    let v = motors.voices.find(q => q.car === e.car);
-    const fresh = !v;
-    v ??= motors.voices.find(q => !q.car && q.free <= now);
-    if (v) {
-      v.car = e.car;
-      v.set(e, now, fresh);
+    let slot = motors.voices.find(q => q.car === e.car);
+    const fresh = !slot;
+    slot ??= motors.voices.find(q => !q.car && q.free <= now);
+    if (slot) {
+      slot.car = e.car;
+      slot.set(e, now, fresh);
     }
   }
 }
@@ -4988,33 +5000,33 @@ function strike(volume, long, side, make) {
 }
 
 const canHear = () => !_muted && street !== 'off' && _audio?.state === 'running';
-function crashSound(e) {
-  const near = nearness(e, spotOf(w)) * streetGain();
-  const left = near > 0.01 && canHear() ? room(ears, 'crash', w.time) : 0;
+function crashSound(event) {
+  const near = nearness(event, spotOf(world)) * streetGain();
+  const left = near > 0.01 && canHear() ? room(ears, 'crash', world.time) : 0;
   if (!left) return;
-  const c = crashOf(e.hard, closest(w.cars, e, 6));
-  const side = sideOf(e, spotOf(w));
-  const v = c.volume * near * left;
-  noise(c.long, v * 0.9, 380 + 900 * c.volume);
-  strike(v, c.long * 0.8, side, (t, out, end) => {
+  const crash = crashOf(event.hard, closest(world.cars, event, 6));
+  const side = sideOf(event, spotOf(world));
+  const volume = crash.volume * near * left;
+  noise(crash.long, volume * 0.9, 380 + 900 * crash.volume);
+  strike(volume, crash.long * 0.8, side, (t, out, end) => {
     const o = _audio.createOscillator();
-    o.frequency.setValueAtTime(c.deep, t);
-    o.frequency.exponentialRampToValueAtTime(c.deep * 0.4, end);
+    o.frequency.setValueAtTime(crash.deep, t);
+    o.frequency.exponentialRampToValueAtTime(crash.deep * 0.4, end);
     o.connect(out);
     o.start(t);
     o.stop(end);
   });
-  strike(v * 0.28, c.long, side, (t, out, end) => {
+  strike(volume * 0.28, crash.long, side, (t, out, end) => {
     for (const k of [1, 1.47, 2.09, 2.83]) {
       const o = _audio.createOscillator();
       o.type = 'triangle';
-      o.frequency.value = c.ring * k * (0.96 + Math.random() * 0.08);
+      o.frequency.value = crash.ring * k * (0.96 + Math.random() * 0.08);
       o.connect(out);
       o.start(t);
       o.stop(end);
     }
   });
-  if (c.glass)
+  if (crash.glass)
     for (let i = 0; i < 5; i++)
       setTimeout(
         () =>
@@ -5023,30 +5035,30 @@ function crashSound(e) {
             0.05 + Math.random() * 0.06,
             'triangle',
             2000 + Math.random() * 1500,
-            0.045 * c.glass * near * left,
+            0.045 * crash.glass * near * left,
           ),
         40 + i * 28 + Math.random() * 30,
       );
 }
 
 // A voice: a buzz through two narrow bands, as a throat and a mouth make it, open at first and closing.
-function crySound(e, fatal) {
-  const near = nearness(e, spotOf(w)) * streetGain();
-  const who = closest(w.people, e, 3);
-  const left = who && near > 0.01 && canHear() ? room(ears, 'cry', w.time) : 0;
+function crySound(event, fatal) {
+  const near = nearness(event, spotOf(world)) * streetGain();
+  const who = closest(world.people, event, 3);
+  const left = who && near > 0.01 && canHear() ? room(ears, 'cry', world.time) : 0;
   if (!left) return;
-  const c = cryOf(ears, who, fatal);
-  strike(c.volume * near * left, c.long * 1.25, sideOf(e, spotOf(w)), (t, out, end) => {
-    const o = _audio.createOscillator();
+  const cry = cryOf(ears, who, fatal);
+  strike(cry.volume * near * left, cry.long * 1.25, sideOf(event, spotOf(world)), (t, out, end) => {
+    const buzz = _audio.createOscillator();
     const wave = _audio.createOscillator();
     const depth = _audio.createGain();
-    o.type = 'sawtooth';
-    o.frequency.setValueAtTime(c.pitch * 1.05, t);
-    o.frequency.linearRampToValueAtTime(c.pitch * 1.35, t + c.long * 0.18);
-    o.frequency.exponentialRampToValueAtTime(c.pitch * c.fall, end);
+    buzz.type = 'sawtooth';
+    buzz.frequency.setValueAtTime(cry.pitch * 1.05, t);
+    buzz.frequency.linearRampToValueAtTime(cry.pitch * 1.35, t + cry.long * 0.18);
+    buzz.frequency.exponentialRampToValueAtTime(cry.pitch * cry.fall, end);
     wave.frequency.value = 8;
-    depth.gain.value = c.pitch * c.shake;
-    wave.connect(depth).connect(o.frequency);
+    depth.gain.value = cry.pitch * cry.shake;
+    wave.connect(depth).connect(buzz.frequency);
     for (const [from, to, much] of [
       [760, 460, 1],
       [1250, 900, 0.6],
@@ -5055,12 +5067,12 @@ function crySound(e, fatal) {
       const g = _audio.createGain();
       f.type = 'bandpass';
       f.Q.value = 5;
-      f.frequency.setValueAtTime(from * c.mouth, t);
-      f.frequency.exponentialRampToValueAtTime(to * c.mouth, end);
+      f.frequency.setValueAtTime(from * cry.mouth, t);
+      f.frequency.exponentialRampToValueAtTime(to * cry.mouth, end);
       g.gain.value = much * 2.2;
-      o.connect(f).connect(g).connect(out);
+      buzz.connect(f).connect(g).connect(out);
     }
-    for (const x of [o, wave]) {
+    for (const x of [buzz, wave]) {
       x.start(t);
       x.stop(end);
     }
@@ -5072,7 +5084,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const mix = (a, b, k) => new THREE.Color(a).lerp(new THREE.Color(b), k);
 const BG = PALETTE.background;
 const FG = PALETTE.foreground;
-const C_ = {
+const GROUND = {
   tar: mix(BG, FG, DARK ? 0.1 : 0.42),
   slab: mix(BG, FG, DARK ? 0.3 : 0.2),
   line: mix(BG, FG, DARK ? 0.75 : 0.02),
@@ -5087,7 +5099,7 @@ const PAINTS = ['red', 'blue', 'green', 'yellow', 'cyan', 'magenta', 'orange'].m
 );
 const CLOTHES = [mix(FG, PALETTE.blue, 0.5), mix(BG, FG, 0.35), mix(PALETTE.orange, FG, 0.2), mix(PALETTE.magenta, FG, 0.45)];
 const SKINS = ['#f0c8a4', '#d29b72', '#9a6545', '#5f3d2a'];
-let w = null;
+let world = null;
 let town = null;
 let carViews = new Map();
 let folk;
@@ -5114,77 +5126,79 @@ const std = (color, more = {}) => new THREE.MeshStandardMaterial({ color, roughn
 
 // The ground, painted once: tar, kerbs, lines, crossings, grass and water.
 function groundPicture(city) {
-  const P = 20;
-  const cv = document.createElement('canvas');
-  const c = cv.getContext('2d');
-  cv.width = W * P;
-  cv.height = H * P;
+  const tilePixels = 20;
+  const canvas = document.createElement('canvas');
+  const ink = canvas.getContext('2d');
+  canvas.width = W * tilePixels;
+  canvas.height = H * tilePixels;
   const luck = dice(99);
-  const paint = [C_.sea, C_.tar, C_.slab, C_.slab, C_.grass, C_.yard].map(css);
+  const paint = [GROUND.sea, GROUND.tar, GROUND.slab, GROUND.slab, GROUND.grass, GROUND.yard].map(css);
   for (let r = 0; r < H; r++)
     for (let k = 0; k < W; k++) {
       const t = city.tiles[r * W + k];
-      c.fillStyle = paint[t];
-      c.fillRect(k * P, r * P, P, P);
+      ink.fillStyle = paint[t];
+      ink.fillRect(k * tilePixels, r * tilePixels, tilePixels, tilePixels);
       if (t === PAVEMENT || t === BUILDING) {
-        c.strokeStyle = css(mix(C_.slab, BG, 0.22));
-        c.lineWidth = 1;
-        for (const d of [0, P / 2]) {
-          c.strokeRect(k * P + d, r * P, P / 2, P / 2);
-          c.strokeRect(k * P + d, r * P + P / 2, P / 2, P / 2);
+        ink.strokeStyle = css(mix(GROUND.slab, BG, 0.22));
+        ink.lineWidth = 1;
+        for (const d of [0, tilePixels / 2]) {
+          ink.strokeRect(k * tilePixels + d, r * tilePixels, tilePixels / 2, tilePixels / 2);
+          ink.strokeRect(k * tilePixels + d, r * tilePixels + tilePixels / 2, tilePixels / 2, tilePixels / 2);
         }
       } else
         for (let n = 0; n < 9; n++) {
-          c.fillStyle = css(mix(t === ROAD ? C_.tar : t === PARK ? C_.grass : t === YARD ? C_.yard : C_.sea, luck(2) ? FG : BG, 0.09));
-          c.fillRect(k * P + luck(P), r * P + luck(P), 1 + luck(t === WATER ? 7 : 2), 1 + luck(2));
+          ink.fillStyle = css(
+            mix(t === ROAD ? GROUND.tar : t === PARK ? GROUND.grass : t === YARD ? GROUND.yard : GROUND.sea, luck(2) ? FG : BG, 0.09),
+          );
+          ink.fillRect(k * tilePixels + luck(tilePixels), r * tilePixels + luck(tilePixels), 1 + luck(t === WATER ? 7 : 2), 1 + luck(2));
         }
     }
-  const line = css(C_.line);
-  c.fillStyle = line;
+  const line = css(GROUND.line);
+  ink.fillStyle = line;
   for (let n = 0; n < city.xs.length * city.ys.length; n++)
     for (const way of [0, 1]) {
       const m = onward(city, n, way);
       if (m < 0) continue;
       const a = crossing(city, n);
       const b = crossing(city, m);
-      const k = P / TILE;
+      const k = tilePixels / TILE;
       const long = (Math.abs(a.x - b.x) + Math.abs(a.z - b.z)) * k;
-      c.save();
-      c.translate(a.x * k, a.z * k);
-      if (way) c.rotate(Math.PI / 2);
-      c.globalAlpha = 0.75;
-      for (let d = 2.1 * P; d < long - 2.1 * P; d += 18) c.fillRect(d, -1, 10, 2);
-      c.globalAlpha = 0.6;
-      for (const d of [1.15 * P, long - 1.75 * P])
-        for (let s = (-1.8 * P) / 2 - 1; s < (1.8 * P) / 2; s += 7) c.fillRect(d, s, 0.6 * P, 3.4);
-      c.restore();
+      ink.save();
+      ink.translate(a.x * k, a.z * k);
+      if (way) ink.rotate(Math.PI / 2);
+      ink.globalAlpha = 0.75;
+      for (let d = 2.1 * tilePixels; d < long - 2.1 * tilePixels; d += 18) ink.fillRect(d, -1, 10, 2);
+      ink.globalAlpha = 0.6;
+      for (const d of [1.15 * tilePixels, long - 1.75 * tilePixels])
+        for (let s = (-1.8 * tilePixels) / 2 - 1; s < (1.8 * tilePixels) / 2; s += 7) ink.fillRect(d, s, 0.6 * tilePixels, 3.4);
+      ink.restore();
     }
-  c.globalAlpha = 1;
-  c.strokeStyle = css(mix(C_.slab, FG, 0.35));
-  c.lineWidth = 2; // kerbs
+  ink.globalAlpha = 1;
+  ink.strokeStyle = css(mix(GROUND.slab, FG, 0.35));
+  ink.lineWidth = 2; // kerbs
   for (let r = 1; r < H - 1; r++)
     for (let k = 1; k < W - 1; k++)
       if (city.tiles[r * W + k] === ROAD) {
-        c.beginPath();
+        ink.beginPath();
         if (city.tiles[r * W + k - 1] !== ROAD) {
-          c.moveTo(k * P, r * P);
-          c.lineTo(k * P, r * P + P);
+          ink.moveTo(k * tilePixels, r * tilePixels);
+          ink.lineTo(k * tilePixels, r * tilePixels + tilePixels);
         }
         if (city.tiles[r * W + k + 1] !== ROAD) {
-          c.moveTo(k * P + P, r * P);
-          c.lineTo(k * P + P, r * P + P);
+          ink.moveTo(k * tilePixels + tilePixels, r * tilePixels);
+          ink.lineTo(k * tilePixels + tilePixels, r * tilePixels + tilePixels);
         }
         if (city.tiles[r * W - W + k] !== ROAD) {
-          c.moveTo(k * P, r * P);
-          c.lineTo(k * P + P, r * P);
+          ink.moveTo(k * tilePixels, r * tilePixels);
+          ink.lineTo(k * tilePixels + tilePixels, r * tilePixels);
         }
         if (city.tiles[r * W + W + k] !== ROAD) {
-          c.moveTo(k * P, r * P + P);
-          c.lineTo(k * P + P, r * P + P);
+          ink.moveTo(k * tilePixels, r * tilePixels + tilePixels);
+          ink.lineTo(k * tilePixels + tilePixels, r * tilePixels + tilePixels);
         }
-        c.stroke();
+        ink.stroke();
       }
-  return cv;
+  return canvas;
 }
 
 function buildTown(city) {
@@ -5212,17 +5226,17 @@ function buildTown(city) {
   town.add(ground);
   const sea = new THREE.Mesh(
     new THREE.PlaneGeometry(W * TILE + 400, H * TILE + 400).rotateX(-Math.PI / 2),
-    new THREE.MeshStandardMaterial({ color: C_.sea, roughness: 0.95 }),
+    new THREE.MeshStandardMaterial({ color: GROUND.sea, roughness: 0.95 }),
   );
   sea.position.set((W * TILE) / 2, -0.3, (H * TILE) / 2);
   town.add(sea);
   // Walls with lit windows, all houses in one shape; roofs with a rim, a hut and some pipes.
-  const cv = document.createElement('canvas');
+  const facade = document.createElement('canvas');
   const lit = document.createElement('canvas');
-  for (const q of [cv, lit]) {
+  for (const q of [facade, lit]) {
     q.width = q.height = 64;
   }
-  const a = cv.getContext('2d');
+  const a = facade.getContext('2d');
   const b = lit.getContext('2d');
   a.fillStyle = '#ffffff';
   a.fillRect(0, 0, 64, 64);
@@ -5252,14 +5266,14 @@ function buildTown(city) {
   const tops = [mix(FG, PALETTE.red, 0.45), mix(FG, PALETTE.blue, 0.45), mix(FG, PALETTE.yellow, 0.35), mix(FG, BG, 0.35)].map(c =>
     c.lerp(new THREE.Color(BG), DARK ? 0.45 : 0.15),
   );
-  for (const h of city.buildings) {
-    const x0 = h.x * TILE + 0.3;
-    const z0 = h.y * TILE + 0.3;
-    const x1 = (h.x + h.w) * TILE - 0.3;
-    const z1 = (h.y + h.h) * TILE - 0.3;
-    const up = 1.5 + h.tall * 1.5;
-    const c = tops[h.look];
-    h.up = up;
+  for (const house of city.buildings) {
+    const x0 = house.x * TILE + 0.3;
+    const z0 = house.y * TILE + 0.3;
+    const x1 = (house.x + house.w) * TILE - 0.3;
+    const z1 = (house.y + house.h) * TILE - 0.3;
+    const up = 1.5 + house.tall * 1.5;
+    const roofColour = tops[house.look];
+    house.up = up;
     for (const [ax, az, bx, bz, nx, nz] of [
       [x0, z1, x1, z1, 0, 1],
       [x1, z1, x1, z0, 1, 0],
@@ -5279,15 +5293,15 @@ function buildTown(city) {
         pos.push(x, y, z);
         nor.push(nx, 0, nz);
         uv.push(u, v);
-        col.push(c.r, c.g, c.b);
+        col.push(roofColour.r, roofColour.g, roofColour.b);
       }
     }
     roofs.push(
-      [(x0 + x1) / 2, up, (z0 + z1) / 2, x1 - x0, 0.3, z1 - z0, c, 1],
-      [(x0 + x1) / 2, up + 0.25, (z0 + z1) / 2, x1 - x0 - 0.8, 0.3, z1 - z0 - 0.8, c, 0.72],
+      [(x0 + x1) / 2, up, (z0 + z1) / 2, x1 - x0, 0.3, z1 - z0, roofColour, 1],
+      [(x0 + x1) / 2, up + 0.25, (z0 + z1) / 2, x1 - x0 - 0.8, 0.3, z1 - z0 - 0.8, roofColour, 0.72],
     );
-    if (h.w > 2 && h.h > 1) roofs.push([x0 + 2.6, up + 1, z0 + 2.4, 2.4, 1.6, 2, c, 1.15]);
-    if (h.w * h.h > 7) for (const d of [0, 1.6]) roofs.push([x1 - 2 - d, up + 0.7, z1 - 2.2, 1.1, 0.9, 1.6, c, 0.95]);
+    if (house.w > 2 && house.h > 1) roofs.push([x0 + 2.6, up + 1, z0 + 2.4, 2.4, 1.6, 2, roofColour, 1.15]);
+    if (house.w * house.h > 7) for (const d of [0, 1.6]) roofs.push([x1 - 2 - d, up + 0.7, z1 - 2.2, 1.1, 0.9, 1.6, roofColour, 0.95]);
   }
   const walls = new THREE.BufferGeometry();
   for (const [k, list, n] of [
@@ -5300,7 +5314,7 @@ function buildTown(city) {
   const wallsMesh = new THREE.Mesh(
     walls,
     new THREE.MeshStandardMaterial({
-      map: wrap(cv),
+      map: wrap(facade),
       emissiveMap: wrap(lit),
       emissive: '#ffffff',
       emissiveIntensity: DARK ? 0.7 : 0,
@@ -5358,55 +5372,55 @@ function buildTown(city) {
 const SHAPES_ = {};
 function carShape(kind) {
   if (SHAPES_[kind]) return SHAPES_[kind];
-  const { long: L, wide: B } = CARS[kind];
+  const { long, wide } = CARS[kind];
   const boxy = ['van', 'ambulance', 'lorry'].includes(kind);
   const low = kind === 'racer';
   const paint = new THREE.Group();
   const rest = new THREE.Group();
-  const P = new THREE.MeshBasicMaterial();
+  const painted = new THREE.MeshBasicMaterial();
   const glass = new THREE.MeshBasicMaterial();
   const dark = new THREE.MeshBasicMaterial();
   const lamp = new THREE.MeshBasicMaterial();
   const tail = new THREE.MeshBasicMaterial();
   const slab = (group, m, x, y, z, l, h, b, taper = 1) => {
-    const g = new THREE.BoxGeometry(l, h, b);
-    const p = g.attributes.position;
+    const box = new THREE.BoxGeometry(l, h, b);
+    const points = box.attributes.position;
     if (taper !== 1)
-      for (let i = 0; i < p.count; i++)
-        if (p.getY(i) > 0) {
-          p.setX(i, p.getX(i) * taper);
-          p.setZ(i, (p.getZ(i) * (taper + 1)) / 2);
+      for (let i = 0; i < points.count; i++)
+        if (points.getY(i) > 0) {
+          points.setX(i, points.getX(i) * taper);
+          points.setZ(i, (points.getZ(i) * (taper + 1)) / 2);
         }
-    g.computeVertexNormals();
-    const q = new THREE.Mesh(g, m);
-    q.position.set(x, y, z);
-    group.add(q);
+    box.computeVertexNormals();
+    const mesh = new THREE.Mesh(box, m);
+    mesh.position.set(x, y, z);
+    group.add(mesh);
   };
   const deck = low ? 0.62 : 0.78;
-  slab(paint, P, 0, deck / 2 + 0.22, 0, L, deck - 0.2, B, 0.95);
+  slab(paint, painted, 0, deck / 2 + 0.22, 0, long, deck - 0.2, wide, 0.95);
   if (kind === 'lorry') {
-    slab(paint, P, L / 2 - 0.95, 1.3, 0, 1.7, 1.5, B * 0.94, 0.92);
-    slab(rest, dark, -0.95, 1.5, 0, L - 2.2, 1.9, B);
-    slab(rest, glass, L / 2 - 0.35, 1.6, 0, 0.5, 0.7, B * 0.86);
+    slab(paint, painted, long / 2 - 0.95, 1.3, 0, 1.7, 1.5, wide * 0.94, 0.92);
+    slab(rest, dark, -0.95, 1.5, 0, long - 2.2, 1.9, wide);
+    slab(rest, glass, long / 2 - 0.35, 1.6, 0, 0.5, 0.7, wide * 0.86);
   } else if (boxy) {
-    slab(paint, P, -0.35, 1.35, 0, L - 1, 1.3, B * 0.96, 0.96);
-    slab(rest, glass, L / 2 - 0.9, 1.35, 0, 0.75, 0.7, B * 0.88, 0.8);
+    slab(paint, painted, -0.35, 1.35, 0, long - 1, 1.3, wide * 0.96, 0.96);
+    slab(rest, glass, long / 2 - 0.9, 1.35, 0, 0.75, 0.7, wide * 0.88, 0.8);
   } else {
-    slab(rest, glass, -0.25, deck + 0.42, 0, L * 0.52, 0.55, B * 0.88, 0.76);
-    slab(paint, P, -0.28, deck + 0.71, 0, L * 0.34, 0.07, B * 0.74);
+    slab(rest, glass, -0.25, deck + 0.42, 0, long * 0.52, 0.55, wide * 0.88, 0.76);
+    slab(paint, painted, -0.28, deck + 0.71, 0, long * 0.34, 0.07, wide * 0.74);
   }
-  for (const x of [L * 0.31, -L * 0.31]) for (const s of [-1, 1]) slab(rest, dark, x, 0.32, s * (B / 2 - 0.08), 0.68, 0.64, 0.24);
+  for (const x of [long * 0.31, -long * 0.31]) for (const s of [-1, 1]) slab(rest, dark, x, 0.32, s * (wide / 2 - 0.08), 0.68, 0.64, 0.24);
   for (const s of [-1, 1]) {
-    slab(rest, lamp, L / 2 - 0.02, 0.6, s * B * 0.34, 0.14, 0.18, 0.4);
-    slab(rest, tail, -L / 2 + 0.02, 0.62, s * B * 0.34, 0.12, 0.16, 0.4);
+    slab(rest, lamp, long / 2 - 0.02, 0.6, s * wide * 0.34, 0.14, 0.18, 0.4);
+    slab(rest, tail, -long / 2 + 0.02, 0.62, s * wide * 0.34, 0.12, 0.16, 0.4);
   }
-  if (low) slab(paint, P, -L / 2 + 0.25, 1, 0, 0.4, 0.08, B * 0.9);
+  if (low) slab(paint, painted, -long / 2 + 0.25, 1, 0, 0.4, 0.08, wide * 0.9);
   if (kind === 'taxi') slab(rest, lamp, -0.28, deck + 0.86, 0, 0.4, 0.22, 0.8);
   if (kind === 'ambulance') {
     slab(rest, tail, -0.6, 2.03, 0, 1.7, 0.05, 0.45);
     slab(rest, tail, -0.6, 2.03, 0, 0.45, 0.05, 1.7);
   }
-  if (kind === 'police') slab(rest, dark, L * 0.36, deck + 0.02, 0, L * 0.22, 0.06, B * 0.9);
+  if (kind === 'police') slab(rest, dark, long * 0.36, deck + 0.02, 0, long * 0.22, 0.06, wide * 0.9);
   for (const g of [paint, rest]) fuse(g);
   return (SHAPES_[kind] = {
     paint: paint.children[0].geometry,
@@ -5419,27 +5433,27 @@ let bits;
 let scorched;
 function carView(car, n) {
   const { paint, rest } = carShape(car.kind);
-  const g = new THREE.Group();
+  const model = new THREE.Group();
   const fixed = { taxi: 3, ambulance: 7, police: 8 }[car.kind];
   const shell = new THREE.Mesh(paint, paints[fixed ?? n % 7]);
   shell.castShadow = true;
-  g.add(shell);
+  model.add(shell);
   for (const [geometry, k] of rest) {
     const m = new THREE.Mesh(geometry, bits[k]);
     m.castShadow = k === 1;
-    g.add(m);
+    model.add(m);
   }
   if (car.kind === 'police') {
-    g.siren = [-1, 1].map(s => {
+    model.siren = [-1, 1].map(s => {
       const m = new THREE.Mesh(BOX, new THREE.MeshBasicMaterial({ color: s < 0 ? PALETTE.red : PALETTE.blue }));
       m.scale.set(0.4, 0.2, 0.55);
       m.position.set(-0.25, 1.62, s * 0.35);
-      g.add(m);
+      model.add(m);
       return m;
     });
   }
-  scene.add(g);
-  return g;
+  scene.add(model);
+  return model;
 }
 
 const BOX = new THREE.BoxGeometry(1, 1, 1);
@@ -5500,12 +5514,12 @@ function build() {
   scene.add(meMark);
   buildGlow(0.3, 0.86);
   $('stars').innerHTML = '<b></b>'.repeat(6);
-  w = newWorld(TOWN);
-  buildTown(w.city);
+  world = newWorld(TOWN);
+  buildTown(world.city);
   buildTale();
   dressTitle();
-  eye.x = w.me.x;
-  eye.z = w.me.z;
+  eye.x = world.me.x;
+  eye.z = world.me.z;
 }
 
 function resized() {
@@ -5513,17 +5527,17 @@ function resized() {
 }
 
 function reset() {
-  w = newWorld(TOWN);
-  if (!FIXED_SEED) w.roll = dice(1 + Math.floor(random() * 1e9));
+  world = newWorld(TOWN);
+  if (!FIXED_SEED) world.roll = dice(1 + Math.floor(random() * 1e9));
   openTale();
   for (const v of carViews.values()) scene.remove(v);
   carViews.clear();
   sparks = [];
   rings = [];
-  score = w.money;
+  score = world.money;
   pain = 0;
-  eye.x = w.me.x;
-  eye.z = w.me.z;
+  eye.x = world.me.x;
+  eye.z = world.me.z;
 }
 
 function herald(text, seconds = 1.8) {
@@ -5535,7 +5549,7 @@ function herald(text, seconds = 1.8) {
   }, seconds * 1000);
 }
 
-const near_ = (e, reach = 60) => clamp(1 - Math.hypot(e.x - spotOf(w).x, e.z - spotOf(w).z) / reach, 0, 1);
+const near_ = (e, reach = 60) => clamp(1 - Math.hypot(e.x - spotOf(world).x, e.z - spotOf(world).z) / reach, 0, 1);
 function burst(x, y, z, n, color, speed, life, size) {
   for (let k = 0; k < n && sparks.length < 260; k++) {
     const a = Math.random() * 6.28;
@@ -5555,68 +5569,68 @@ function burst(x, y, z, n, color, speed, life, size) {
   }
 }
 
-function show_(e) {
-  showTale(e);
-  const v = near_(e);
+function show_(event) {
+  showTale(event);
+  const volume = near_(event);
   const red = mix(PALETTE.red, '#a00000', 0.55);
-  if (e.what === 'earn') {
-    score = w.money;
+  if (event.what === 'earn') {
+    score = world.money;
     const d = document.createElement('div');
     d.className = 'pay';
-    d.textContent = `+${e.much}`;
-    const p = V3.set(e.x, 2, e.z).project(camera);
+    d.textContent = `+${event.much}`;
+    const p = V3.set(event.x, 2, event.z).project(camera);
     d.style.left = `${(p.x + 1) * 50}%`;
     d.style.top = `${(1 - p.y) * 50}%`;
     document.body.append(d);
     setTimeout(() => d.remove(), 900);
   }
-  if (e.what === 'dead') {
-    burst(e.x, 0.8, e.z, 14, red, 5, 0.6, 0.16);
-    noise(0.12, 0.3 * v, 420);
-    if (e.how === 'car') crySound(e, true);
+  if (event.what === 'dead') {
+    burst(event.x, 0.8, event.z, 14, red, 5, 0.6, 0.16);
+    noise(0.12, 0.3 * volume, 420);
+    if (event.how === 'car') crySound(event, true);
   }
-  if (e.what === 'hit' || e.what === 'thump') {
-    burst(e.x, 1, e.z, 5, red, 3, 0.4, 0.12);
-    noise(0.07, 0.25 * v, 500);
-    if (e.what === 'thump') crySound(e, false);
+  if (event.what === 'hit' || event.what === 'thump') {
+    burst(event.x, 1, event.z, 5, red, 3, 0.4, 0.12);
+    noise(0.07, 0.25 * volume, 500);
+    if (event.what === 'thump') crySound(event, false);
   }
-  if (e.what === 'clang' || e.what === 'chip') {
-    burst(e.x, 1, e.z, 4, new THREE.Color('#ffe9a8'), 5, 0.25, 0.08);
-    sound(900, 0.04, 'square', 500, 0.05 * v);
+  if (event.what === 'clang' || event.what === 'chip') {
+    burst(event.x, 1, event.z, 4, new THREE.Color('#ffe9a8'), 5, 0.25, 0.08);
+    sound(900, 0.04, 'square', 500, 0.05 * volume);
   }
-  if (e.what === 'crash') {
-    burst(e.x, 0.8, e.z, Math.min(16, e.hard), new THREE.Color('#ffd98a'), 6, 0.35, 0.1);
-    crashSound(e);
-    if (e.mine && !calm()) shake = Math.min(0.6, e.hard / 40);
+  if (event.what === 'crash') {
+    burst(event.x, 0.8, event.z, Math.min(16, event.hard), new THREE.Color('#ffd98a'), 6, 0.35, 0.1);
+    crashSound(event);
+    if (event.mine && !calm()) shake = Math.min(0.6, event.hard / 40);
   }
-  if (e.what === 'shot') {
-    noise(e.gun === 'scatter' ? 0.2 : 0.07, 0.3 * v, e.gun === 'scatter' ? 700 : 1600);
+  if (event.what === 'shot') {
+    noise(event.gun === 'scatter' ? 0.2 : 0.07, 0.3 * volume, event.gun === 'scatter' ? 700 : 1600);
   }
-  if (e.what === 'blast') {
-    rings.push({ x: e.x, z: e.z, t: 0 });
-    burst(e.x, 1, e.z, 46, new THREE.Color('#ffb347'), 13, 0.7, 0.55);
-    burst(e.x, 1.5, e.z, 26, new THREE.Color('#4a4038'), 6, 1.6, 0.9);
-    noise(0.9, 0.9 * v, 240);
-    if (!calm()) shake = 0.9 * v;
+  if (event.what === 'blast') {
+    rings.push({ x: event.x, z: event.z, t: 0 });
+    burst(event.x, 1, event.z, 46, new THREE.Color('#ffb347'), 13, 0.7, 0.55);
+    burst(event.x, 1.5, event.z, 26, new THREE.Color('#4a4038'), 6, 1.6, 0.9);
+    noise(0.9, 0.9 * volume, 240);
+    if (!calm()) shake = 0.9 * volume;
   }
-  if (e.what === 'ouch') {
-    pain = Math.min(1, pain + e.much / 25);
-    if (e.much > 3) noise(0.09, 0.2, 260);
+  if (event.what === 'ouch') {
+    pain = Math.min(1, pain + event.much / 25);
+    if (event.much > 3) noise(0.09, 0.2, 260);
   }
-  if (e.what === 'in') {
-    herald(say(e.kind));
-    tell(say(e.kind));
+  if (event.what === 'in') {
+    herald(say(event.kind));
+    tell(say(event.kind));
     sound(180, 0.08, 'square', 120, 0.08);
   }
-  if (e.what === 'out' || e.what === 'thrown') sound(150, 0.07, 'square', 100, 0.07);
-  if (e.what === 'crate') {
-    herald(say(e.kind));
-    tell(say(e.kind));
+  if (event.what === 'out' || event.what === 'thrown') sound(150, 0.07, 'square', 100, 0.07);
+  if (event.what === 'crate') {
+    herald(say(event.kind));
+    tell(say(event.kind));
     sound(520, 0.1, 'triangle', 1040, 0.16);
   }
-  if (e.what === 'down') {
-    herald(say(e.how), 3);
-    urge(say(e.how));
+  if (event.what === 'down') {
+    herald(say(event.how), 3);
+    urge(say(event.how));
     sound(220, 0.7, 'sawtooth', 60, 0.16);
   }
 }
@@ -5627,7 +5641,7 @@ let pain = 0;
 let painShown = 0;
 function update(dt) {
   if (tellTale(dt)) return;
-  const { me } = w;
+  const { me } = world;
   const dx = (isHeld('right') ? 1 : 0) - (isHeld('left') ? 1 : 0);
   const dy = (isHeld('down') ? 1 : 0) - (isHeld('up') ? 1 : 0);
   const clicked = wasClicked(0);
@@ -5639,8 +5653,8 @@ function update(dt) {
     if (p) aim = Math.atan2(p.z - me.z, p.x - me.x);
   }
   if (wasPressed('door')) {
-    if (phone()) startJob(w, tale, spots);
-    else if (!me.down && !door(w)) {
+    if (phone()) startJob(world, tale, spots);
+    else if (!me.down && !door(world)) {
       sound(140, 0.06, 'triangle', 100, 0.1);
       const why = say(!me.car ? 'noCar' : speedOf(me.car) > 9 ? 'tooFast' : 'noRoom');
       herald(why);
@@ -5654,24 +5668,24 @@ function update(dt) {
       sound(400, 0.04, 'square', 500, 0.05);
     }
   }
-  if (wasPressed('info')) urge(say('stands', { hp: Math.ceil(me.hp), n: w.money, w: wanted(w), todo: todo() }));
+  if (wasPressed('info')) urge(say('stands', { hp: Math.ceil(me.hp), n: world.money, w: wanted(world), todo: todo() }));
   tick(
-    w,
+    world,
     me.car
       ? { gas: -dy, steer: dx, hand: isHeld('action'), shoot: isHeld('fire'), aim: null }
       : { x: dx, y: dy, shoot: isHeld('action') || isHeld('fire') || aimed > 0, aim },
     dt,
   );
-  follow(w, tale, spots, dt);
-  const happened = w.events.splice(0);
+  follow(world, tale, spots, dt);
+  const happened = world.events.splice(0);
   for (const e of happened) show_(e);
 }
 
 function draw(dt) {
-  if (!w) return;
+  if (!world) return;
   hearStreet(state === 'playing' && !card);
-  const { me } = w;
-  const at = spotOf(w);
+  const { me } = world;
+  const at = spotOf(world);
   const fast = me.car ? speedOf(me.car) : 0;
   document.body.classList.toggle('playing', state === 'playing');
   const goals = drawTale(dt);
@@ -5686,51 +5700,55 @@ function draw(dt) {
   sun.position.set(eye.x - 26, 70, eye.z + 20);
   sun.target.position.set(eye.x, 0, eye.z);
   // Cars
-  const here = new Set(w.cars);
-  for (const [c, v] of carViews)
-    if (!here.has(c)) {
-      scene.remove(v);
-      carViews.delete(c);
+  const here = new Set(world.cars);
+  for (const [car, model] of carViews)
+    if (!here.has(car)) {
+      scene.remove(model);
+      carViews.delete(car);
     }
-  w.cars.forEach((c, n) => {
-    let v = carViews.get(c);
-    if (!v) carViews.set(c, (v = carView(c, Math.floor(c.x * 7 + c.z * 3))));
-    v.position.set(c.x, 0, c.z);
-    v.rotation.y = -c.angle;
-    if (c.coat && v.coat !== c.coat) {
-      v.coat = c.coat;
-      v.children[0].material = paints[(n + c.coat * 3) % 7];
+  world.cars.forEach((car, n) => {
+    let model = carViews.get(car);
+    if (!model) carViews.set(car, (model = carView(car, Math.floor(car.x * 7 + car.z * 3))));
+    model.position.set(car.x, 0, car.z);
+    model.rotation.y = -car.angle;
+    if (car.coat && model.coat !== car.coat) {
+      model.coat = car.coat;
+      model.children[0].material = paints[(n + car.coat * 3) % 7];
     }
-    if (c.wreck && !v.burnt) {
-      v.burnt = true;
-      v.traverse(o => {
+    if (car.wreck && !model.burnt) {
+      model.burnt = true;
+      model.traverse(o => {
         if (o.isMesh) o.material = scorched;
       });
     }
-    if (v.siren && !c.wreck) {
-      const on = wanted(w) && Math.floor(w.time * 5) % 2;
-      v.siren[0].visible = !wanted(w) || on;
-      v.siren[1].visible = !wanted(w) || !on;
+    if (model.siren && !car.wreck) {
+      const on = wanted(world) && Math.floor(world.time * 5) % 2;
+      model.siren[0].visible = !wanted(world) || on;
+      model.siren[1].visible = !wanted(world) || !on;
     }
-    if (state === 'playing' && (c.burning || (c.hp < CARS[c.kind].hp * 0.35 && !c.wreck)) && Math.random() < dt * (c.burning ? 40 : 10))
+    if (
+      state === 'playing' &&
+      (car.burning || (car.hp < CARS[car.kind].hp * 0.35 && !car.wreck)) &&
+      Math.random() < dt * (car.burning ? 40 : 10)
+    )
       sparks.length < 230 &&
         sparks.push({
-          x: c.x + Math.cos(c.angle) * 1.3,
+          x: car.x + Math.cos(car.angle) * 1.3,
           y: 1.1,
-          z: c.z + Math.sin(c.angle) * 1.3,
+          z: car.z + Math.sin(car.angle) * 1.3,
           vx: Math.random() - 0.5,
           vy: 3,
           vz: Math.random() - 0.5,
           t: 0,
           life: 0.8,
-          color: c.burning ? new THREE.Color('#ff9a3c') : new THREE.Color('#555555'),
+          color: car.burning ? new THREE.Color('#ff9a3c') : new THREE.Color('#555555'),
           size: 0.4,
         });
   });
   // People: shoulders, head, two arms, two legs and, for pensioners, a stick
   const all =
     me.car || (me.down && me.end === 'held')
-      ? w.people
+      ? world.people
       : [
           {
             ...me,
@@ -5738,52 +5756,62 @@ function draw(dt) {
             state: me.down ? 'dead' : isHeld('left') || isHeld('right') || isHeld('up') || isHeld('down') ? 'flee' : 'stand',
             mine: true,
           },
-          ...w.people,
+          ...world.people,
         ];
   let n = 0;
-  const part = (p, f, y, s, sx, sy, sz, color) => {
-    const c = Math.cos(p.angle);
-    const q = Math.sin(p.angle);
-    folk.setMatrixAt(n, place(p.x + c * f - q * s, y, p.z + q * f + c * s, p.angle, sx, sy, sz));
+  const part = (person, f, y, s, sx, sy, sz, color) => {
+    const cos = Math.cos(person.angle);
+    const sin = Math.sin(person.angle);
+    folk.setMatrixAt(n, place(person.x + cos * f - sin * s, y, person.z + sin * f + cos * s, person.angle, sx, sy, sz));
     folk.setColorAt(n++, color);
   };
-  for (const p of all.slice(0, CROWD)) {
-    const cloth = p.mine ? TINT_ME : p.cop ? TINT_COP : p.foe ? TINT_FOE : p.friend ? TINT_PAL : p.to ? TINT_LEG : CLOTHES[p.look];
-    const skin = SKIN_[Math.abs(Math.floor(p.hp + (p.tone ??= Math.floor(Math.random() * 4)))) % 4 ? p.tone : 0];
-    const old = p.look === 3;
+  for (const person of all.slice(0, CROWD)) {
+    const cloth = person.mine
+      ? TINT_ME
+      : person.cop
+        ? TINT_COP
+        : person.foe
+          ? TINT_FOE
+          : person.friend
+            ? TINT_PAL
+            : person.to
+              ? TINT_LEG
+              : CLOTHES[person.look];
+    const skin = SKIN_[Math.abs(Math.floor(person.hp + (person.tone ??= Math.floor(Math.random() * 4)))) % 4 ? person.tone : 0];
+    const old = person.look === 3;
     const swing =
-      p.state === 'dead' || p.state === 'stand'
+      person.state === 'dead' || person.state === 'stand'
         ? 0
-        : Math.sin(w.time * (p.state === 'walk' ? 7 : 14) + p.tone * 2) * (p.state === 'walk' ? 0.22 : 0.42);
-    if (p.state === 'dead') {
-      part(p, 0, 0.25, 0, 1.1, 0.42, 0.7, cloth);
-      part(p, 0.72, 0.25, 0.05, 0.42, 0.42, 0.42, skin);
-      part(p, 0.25, 0.15, 0.6, 0.7, 0.22, 0.22, cloth);
-      part(p, 0.3, 0.15, -0.55, 0.3, 0.22, 0.75, cloth);
-      part(p, -0.75, 0.18, 0.25, 0.9, 0.24, 0.26, TINT_LEG);
-      part(p, -0.7, 0.18, -0.3, 0.85, 0.24, 0.26, TINT_LEG);
+        : Math.sin(world.time * (person.state === 'walk' ? 7 : 14) + person.tone * 2) * (person.state === 'walk' ? 0.22 : 0.42);
+    if (person.state === 'dead') {
+      part(person, 0, 0.25, 0, 1.1, 0.42, 0.7, cloth);
+      part(person, 0.72, 0.25, 0.05, 0.42, 0.42, 0.42, skin);
+      part(person, 0.25, 0.15, 0.6, 0.7, 0.22, 0.22, cloth);
+      part(person, 0.3, 0.15, -0.55, 0.3, 0.22, 0.75, cloth);
+      part(person, -0.75, 0.18, 0.25, 0.9, 0.24, 0.26, TINT_LEG);
+      part(person, -0.7, 0.18, -0.3, 0.85, 0.24, 0.26, TINT_LEG);
       continue;
     }
-    part(p, 0, 1.2, 0, 0.55, 0.95, 0.98, cloth);
-    part(p, 0.05, 1.82, 0, 0.5, 0.52, 0.48, old ? TINT_GREY : skin);
-    const armed = (p.mine && me.gun) || p.cop || p.foe || p.friend;
-    part(p, armed ? 0.5 : swing, 1.15, 0.5, armed ? 0.75 : 0.3, 0.3, 0.26, armed ? TINT_LEG : skin);
-    part(p, -swing, 1.1, -0.5, 0.3, 0.5, 0.26, skin);
-    part(p, swing * 1.1, 0.4, -0.2, 0.42, 0.75, 0.3, TINT_LEG);
-    part(p, -swing * 1.1, 0.4, 0.2, 0.42, 0.75, 0.3, TINT_LEG);
-    if (old) part(p, 0.55, 0.7, 0.45, 0.12, 1.4, 0.12, TINT_LEG);
+    part(person, 0, 1.2, 0, 0.55, 0.95, 0.98, cloth);
+    part(person, 0.05, 1.82, 0, 0.5, 0.52, 0.48, old ? TINT_GREY : skin);
+    const armed = (person.mine && me.gun) || person.cop || person.foe || person.friend;
+    part(person, armed ? 0.5 : swing, 1.15, 0.5, armed ? 0.75 : 0.3, 0.3, 0.26, armed ? TINT_LEG : skin);
+    part(person, -swing, 1.1, -0.5, 0.3, 0.5, 0.26, skin);
+    part(person, swing * 1.1, 0.4, -0.2, 0.42, 0.75, 0.3, TINT_LEG);
+    part(person, -swing * 1.1, 0.4, 0.2, 0.42, 0.75, 0.3, TINT_LEG);
+    if (old) part(person, 0.55, 0.7, 0.45, 0.12, 1.4, 0.12, TINT_LEG);
   }
   for (let k = n; k < CROWD * PARTS; k++) folk.setMatrixAt(k, hide);
   folk.instanceMatrix.needsUpdate = folk.instanceColor.needsUpdate = true;
   n = 0;
-  for (const b of w.blood) {
-    const r = Math.min(1, (w.time - b.at) * 1.5 + 0.2);
+  for (const stain of world.blood) {
+    const r = Math.min(1, (world.time - stain.at) * 1.5 + 0.2);
     for (let k = 0; k < 5; k++) {
-      const a = b.x * 9 + k * 2.4;
+      const a = stain.x * 9 + k * 2.4;
       const d = k ? 0.6 + k * 0.22 : 0;
       blots.setMatrixAt(
         n,
-        place(b.x + Math.cos(a) * d * r, 0.03 + n * 0.00008, b.z + Math.sin(a) * d * r, 0, (k ? 0.45 - k * 0.05 : 0.95) * r),
+        place(stain.x + Math.cos(a) * d * r, 0.03 + n * 0.00008, stain.z + Math.sin(a) * d * r, 0, (k ? 0.45 - k * 0.05 : 0.95) * r),
       );
       blots.setColorAt(n++, TINT_BLOOD);
     }
@@ -5791,40 +5819,40 @@ function draw(dt) {
   for (; n < 400; n++) blots.setMatrixAt(n, hide);
   blots.instanceMatrix.needsUpdate = blots.instanceColor.needsUpdate = true;
   n = 0;
-  for (const c of w.crates) {
-    const s = c.back ? 0 : 1;
-    const y = 0.8 + (calm() ? 0 : Math.sin(w.time * 3 + c.x) * 0.12);
-    const tint = { health: PALETTE.red, armour: PALETTE.cyan }[c.what] ?? PALETTE.yellow;
-    const a = calm() ? 0 : w.time;
-    crateViews.setMatrixAt(n, place(c.x, y, c.z, a, 1.1 * s, 0.9 * s, 1.1 * s));
+  for (const crate of world.crates) {
+    const s = crate.back ? 0 : 1;
+    const y = 0.8 + (calm() ? 0 : Math.sin(world.time * 3 + crate.x) * 0.12);
+    const tint = { health: PALETTE.red, armour: PALETTE.cyan }[crate.what] ?? PALETTE.yellow;
+    const a = calm() ? 0 : world.time;
+    crateViews.setMatrixAt(n, place(crate.x, y, crate.z, a, 1.1 * s, 0.9 * s, 1.1 * s));
     crateViews.setColorAt(n++, TINT.set(tint));
-    crateViews.setMatrixAt(n, place(c.x, y, c.z, a, 1.16 * s, 0.94 * s, 0.3 * s));
+    crateViews.setMatrixAt(n, place(crate.x, y, crate.z, a, 1.16 * s, 0.94 * s, 0.3 * s));
     crateViews.setColorAt(n++, TINT.set('#ffffff'));
   }
   crateViews.instanceMatrix.needsUpdate = crateViews.instanceColor.needsUpdate = true;
   for (n = 0; n < 60; n++) {
-    const s = w.shots[n];
-    shotViews.setMatrixAt(n, s ? place(s.x, 1.1, s.z, Math.atan2(s.dz, s.dx)) : hide);
+    const shot = world.shots[n];
+    shotViews.setMatrixAt(n, shot ? place(shot.x, 1.1, shot.z, Math.atan2(shot.dz, shot.dx)) : hide);
   }
   shotViews.instanceMatrix.needsUpdate = true;
   if (state === 'playing') {
-    for (const s of sparks) {
-      s.t += dt;
-      s.x += s.vx * dt;
-      s.y = Math.max(0.05, s.y + s.vy * dt);
-      s.z += s.vz * dt;
-      s.vy -= 9 * dt;
-      s.vx *= 1 - dt;
-      s.vz *= 1 - dt;
+    for (const spark of sparks) {
+      spark.t += dt;
+      spark.x += spark.vx * dt;
+      spark.y = Math.max(0.05, spark.y + spark.vy * dt);
+      spark.z += spark.vz * dt;
+      spark.vy -= 9 * dt;
+      spark.vx *= 1 - dt;
+      spark.vz *= 1 - dt;
     }
     sparks = sparks.filter(s => s.t < s.life);
   }
   for (n = 0; n < 260; n++) {
-    const s = sparks[n];
-    if (s) {
-      const k = s.size * (1 - (s.t / s.life) * 0.7);
-      hood.setMatrixAt(n, place(s.x, s.y, s.z, s.t * 5, k));
-      hood.setColorAt(n, s.color);
+    const spark = sparks[n];
+    if (spark) {
+      const k = spark.size * (1 - (spark.t / spark.life) * 0.7);
+      hood.setMatrixAt(n, place(spark.x, spark.y, spark.z, spark.t * 5, k));
+      hood.setColorAt(n, spark.color);
     } else hood.setMatrixAt(n, hide);
   }
   hood.instanceMatrix.needsUpdate = hood.instanceColor.needsUpdate = true;
@@ -5840,46 +5868,47 @@ function draw(dt) {
   pain = Math.max(0, pain - dt * 0.7);
   painShown = ease(painShown, me.hp < 25 && !me.down ? Math.max(pain, 0.35) : pain, 6);
   $('pain').style.opacity = (painShown * 0.8).toFixed(2);
-  put_('odds', say('odds', { n: w.odds }));
-  [...$('stars').children].forEach((b, k) => b.classList.toggle('on', k < wanted(w)));
+  put_('odds', say('odds', { n: world.odds }));
+  [...$('stars').children].forEach((b, k) => b.classList.toggle('on', k < wanted(world)));
   $('hp').style.width = `${me.hp}%`;
   $('vest').style.width = `${me.armour}%`;
   put_('gun', me.gun ? `${say(me.gun)} ${me.ammo[me.gun]}` : say('bare'));
-  const by = !me.car && !me.down && w.cars.some(c => !c.wreck && Math.hypot(c.x - me.x, c.z - me.z) < CARS[c.kind].long / 2 + 1.4);
+  const by = !me.car && !me.down && world.cars.some(c => !c.wreck && Math.hypot(c.x - me.x, c.z - me.z) < CARS[c.kind].long / 2 + 1.4);
   tip_(state !== 'playing' || card ? '' : phone() ? 'tipPhone' : wheelTip() || (by ? 'tipDoor' : ''));
-  if (wanted(w) !== told) {
-    told = wanted(w);
+  if (wanted(world) !== told) {
+    told = wanted(world);
     tell(say('wantedNow', { n: told }));
   }
-  const c = $('map').getContext('2d');
+  const ink = $('map').getContext('2d');
   const k = 20 / TILE;
-  c.save();
-  c.clearRect(0, 0, 180, 180);
-  c.translate(90, 90);
-  c.scale(0.19, 0.19);
-  c.drawImage(mapBase, -at.x * k, -at.z * k);
-  c.fillStyle = css(mix(C_.slab, BG, 0.45));
-  for (const h of w.city.buildings) c.fillRect((h.x * TILE - at.x) * k, (h.y * TILE - at.z) * k, h.w * 20, h.h * 20);
-  c.restore();
+  ink.save();
+  ink.clearRect(0, 0, 180, 180);
+  ink.translate(90, 90);
+  ink.scale(0.19, 0.19);
+  ink.drawImage(mapBase, -at.x * k, -at.z * k);
+  ink.fillStyle = css(mix(GROUND.slab, BG, 0.45));
+  for (const house of world.city.buildings)
+    ink.fillRect((house.x * TILE - at.x) * k, (house.y * TILE - at.z) * k, house.w * 20, house.h * 20);
+  ink.restore();
   const dot = (o, color, r) => {
-    c.fillStyle = color;
-    c.beginPath();
-    c.arc(90 + (o.x - at.x) * k * 0.19, 90 + (o.z - at.z) * k * 0.19, r, 0, 7);
-    c.fill();
+    ink.fillStyle = color;
+    ink.beginPath();
+    ink.arc(90 + (o.x - at.x) * k * 0.19, 90 + (o.z - at.z) * k * 0.19, r, 0, 7);
+    ink.fill();
   };
-  for (const q of w.crates) if (!q.back) dot(q, PALETTE.yellow, 2.5);
-  for (const q of w.police) dot(q.car, PALETTE.blue, 4);
-  for (const q of w.sprays) if (!q.back) dot(q, PALETTE.magenta, 3.5);
-  for (const q of w.people) if (q.foe && q.state !== 'dead') dot(q, PALETTE.red, 3);
+  for (const q of world.crates) if (!q.back) dot(q, PALETTE.yellow, 2.5);
+  for (const q of world.police) dot(q.car, PALETTE.blue, 4);
+  for (const q of world.sprays) if (!q.back) dot(q, PALETTE.magenta, 3.5);
+  for (const q of world.people) if (q.foe && q.state !== 'dead') dot(q, PALETTE.red, 3);
   for (const q of goals) {
     const x = (q.x - at.x) * k * 0.19;
     const z = (q.z - at.z) * k * 0.19;
     const r = Math.max(1, Math.max(Math.abs(x), Math.abs(z)) / 82);
-    c.fillStyle = PALETTE.yellow;
-    c.strokeStyle = BG;
-    c.lineWidth = 2;
-    c.fillRect(90 + x / r - 5, 90 + z / r - 5, 10, 10);
-    c.strokeRect(90 + x / r - 5, 90 + z / r - 5, 10, 10);
+    ink.fillStyle = PALETTE.yellow;
+    ink.strokeStyle = BG;
+    ink.lineWidth = 2;
+    ink.fillRect(90 + x / r - 5, 90 + z / r - 5, 10, 10);
+    ink.strokeRect(90 + x / r - 5, 90 + z / r - 5, 10, 10);
   }
   dot(at, PALETTE.accent, 5);
 }
@@ -5921,7 +5950,7 @@ const kept = () => (FIXED_SEED ? null : saved.get('state', null));
 function keepTale() {
   if (FIXED_SEED) return;
   const { done, respect, late, won, tries } = tale;
-  saved.set('state', { done, respect, late, won, tries, odds: w.odds, money: w.money });
+  saved.set('state', { done, respect, late, won, tries, odds: world.odds, money: world.money });
 }
 
 function openTale() {
@@ -5937,8 +5966,8 @@ function openTale() {
   if (old) {
     const { odds, money, ...story } = old;
     Object.assign(tale, story, { job: null, end: null });
-    w.odds = odds;
-    w.money = money;
+    world.odds = odds;
+    world.money = money;
   }
 }
 
@@ -5960,16 +5989,16 @@ function decal(at, wide, deep, paint) {
 }
 
 function buildTale() {
-  spots = places(w.city);
-  for (const s of w.sprays)
+  spots = places(world.city);
+  for (const s of world.sprays)
     decal(s, 8, 4, (c, a, b) => {
       ['red', 'yellow', 'green', 'blue', 'magenta'].forEach((k, n) => {
         c.fillStyle = PALETTE[k];
         c.fillRect((a * n) / 5, 0, a / 5 + 1, b);
       });
-      c.fillStyle = css(C_.tar);
+      c.fillStyle = css(GROUND.tar);
       c.fillRect(8, 8, a - 16, b - 16);
-      c.fillStyle = css(C_.line);
+      c.fillStyle = css(GROUND.line);
       c.beginPath();
       c.moveTo(a / 2, 18);
       c.quadraticCurveTo(a / 2 + 34, b * 0.62, a / 2, b - 20);
@@ -5987,34 +6016,34 @@ function buildTale() {
       c.lineTo(k + b, 0);
       c.stroke();
     }
-    c.fillStyle = css(C_.tar);
+    c.fillStyle = css(GROUND.tar);
     c.fillRect(20, 20, a - 40, b - 40);
   });
   // Phone boxes: a red frame with a lit pane, one for each caller.
   const frame = std(mix(PALETTE.red, '#7a0008', 0.25));
   const pane = new THREE.MeshBasicMaterial({ color: mix(PALETTE.yellow, '#ffffff', 0.55), transparent: true, opacity: 0.8 });
   for (const name of new Set(Object.values(RINGS))) {
-    const g = new THREE.Group();
+    const booth = new THREE.Group();
     const bit = (m, y, a, b, c) => {
-      const q = new THREE.Mesh(BOX, m);
-      q.position.y = y;
-      q.scale.set(a, b, c);
-      q.castShadow = true;
-      g.add(q);
+      const mesh = new THREE.Mesh(BOX, m);
+      mesh.position.y = y;
+      mesh.scale.set(a, b, c);
+      mesh.castShadow = true;
+      booth.add(mesh);
     };
     bit(frame, 0.12, 1.5, 0.24, 1.5);
     bit(pane, 1.4, 1.1, 2.3, 1.1);
     bit(frame, 2.75, 1.5, 0.35, 1.5);
     for (const x of [-0.62, 0.62])
       for (const z of [-0.62, 0.62]) {
-        const q = new THREE.Mesh(BOX, frame);
-        q.scale.set(0.18, 2.6, 0.18);
-        q.position.set(x, 1.4, z);
-        q.castShadow = true;
-        g.add(q);
+        const mesh = new THREE.Mesh(BOX, frame);
+        mesh.scale.set(0.18, 2.6, 0.18);
+        mesh.position.set(x, 1.4, z);
+        mesh.castShadow = true;
+        booth.add(mesh);
       }
-    g.position.set(spots[name].x + 1.3, 0, spots[name].z + 1.3);
-    scene.add(g);
+    booth.position.set(spots[name].x + 1.3, 0, spots[name].z + 1.3);
+    scene.add(booth);
   }
   const shape = new THREE.Shape();
   shape.moveTo(1.5, 0);
@@ -6086,20 +6115,20 @@ const todo = () => (tale.job ? say(`s_${tale.job.id}${tale.job.step}`) : nextJob
 const byPhone = reach =>
   !tale.job &&
   !tale.end &&
-  !w.me.down &&
+  !world.me.down &&
   nextJob(tale) &&
-  Math.hypot(spotOf(w).x - targets(w, tale, spots)[0].x, spotOf(w).z - targets(w, tale, spots)[0].z) < reach;
-const phone = () => !w.me.car && byPhone(3);
+  Math.hypot(spotOf(world).x - targets(world, tale, spots)[0].x, spotOf(world).z - targets(world, tale, spots)[0].z) < reach;
+const phone = () => !world.me.car && byPhone(3);
 // At the wheel: what to do at a phone, or on a spot that is driven over too fast.
 function wheelTip() {
-  if (!w.me.car) return '';
+  if (!world.me.car) return '';
   if (byPhone(10)) return 'tipOut';
   const { job } = tale;
   const step = job && JOBS.find(j => j.id === job.id).steps[job.step];
   return step &&
     ['go', 'rounds'].includes(step.do) &&
-    speedOf(w.me.car) >= 6 &&
-    targets(w, tale, spots).some(q => q !== job.car && Math.hypot(q.x - w.me.car.x, q.z - w.me.car.z) < 13)
+    speedOf(world.me.car) >= 6 &&
+    targets(world, tale, spots).some(q => q !== job.car && Math.hypot(q.x - world.me.car.x, q.z - world.me.car.z) < 13)
     ? 'tipStop'
     : '';
 }
@@ -6108,82 +6137,82 @@ function ending() {
   const lines = [say(`t_${tale.end}`)];
   if (tale.end === 'settle') lines.push(say(tale.respect.magpies >= 0 ? 'ines' : 'noInes'));
   lines.push(say(tale.late ? 'wasLate' : 'wasQuick'));
-  score = w.money;
+  score = world.money;
   saved.remove('state');
   endRound(true, { title: say(`e_${tale.end}`), detail: lines.join('\n') });
   urge(sentences([say(`e_${tale.end}`), ...lines], LANG));
 }
 
-function showTale(e) {
-  if (e.what === 'job') {
-    const name = say(`j_${e.id}`);
-    log('info', 'job', e.id);
-    openCard(name, say(e.by), say(`b_${e.id}`), null, easing(tale) ? say('shortened') : '');
+function showTale(event) {
+  if (event.what === 'job') {
+    const name = say(`j_${event.id}`);
+    log('info', 'job', event.id);
+    openCard(name, say(event.by), say(`b_${event.id}`), null, easing(tale) ? say('shortened') : '');
   }
-  if (e.what === 'step' && !card) {
+  if (event.what === 'step' && !card) {
     sound(620, 0.09, 'triangle', 930, 0.12);
   }
-  if (e.what === 'stop') {
-    if (e.left) {
-      herald(say('stops', { n: e.left }));
-      tell(say('stops', { n: e.left }));
+  if (event.what === 'stop') {
+    if (event.left) {
+      herald(say('stops', { n: event.left }));
+      tell(say('stops', { n: event.left }));
     }
     sound(740, 0.12, 'triangle', 1100, 0.16);
   }
-  if (e.what === 'crushed') {
+  if (event.what === 'crushed') {
     herald(say('crushed'), 3);
     tell(say('crushed'));
     noise(0.8, 0.6, 300);
     if (!calm()) shake = 0.4;
   }
-  if (e.what === 'spray') {
+  if (event.what === 'spray') {
     herald(say('sprayed'), 3);
     tell(say('sprayed'));
     noise(0.6, 0.25, 5000);
   }
-  if (e.what === 'failed') {
-    log('info', 'failed', { id: e.id, why: e.why });
-    const text = say('failed', { why: say(`f_${e.why}`) });
+  if (event.what === 'failed') {
+    log('info', 'failed', { id: event.id, why: event.why });
+    const text = say('failed', { why: say(`f_${event.why}`) });
     herald(text, 4);
     tell(text);
     sound(300, 0.5, 'sawtooth', 90, 0.12);
     keepTale();
   }
-  if (e.what === 'done') {
-    log('info', 'done', { id: e.id, odds: w.odds, money: w.money });
+  if (event.what === 'done') {
+    log('info', 'done', { id: event.id, odds: world.odds, money: world.money });
     [523, 659, 784].forEach((f, k) => setTimeout(() => sound(f, 0.25, 'triangle', f, 0.14), k * 110));
-    score = w.money;
+    score = world.money;
     keepTale();
     openCard(
-      say('done', { job: say(`j_${e.id}`) }),
+      say('done', { job: say(`j_${event.id}`) }),
       '',
-      say(`d_${e.id}`),
+      say(`d_${event.id}`),
       tale.end
         ? ending
         : () => {
-            radioSays = say(`r_${e.id}`);
+            radioSays = say(`r_${event.id}`);
             radioIn = 2.5;
-            tell(say('odds', { n: w.odds }));
+            tell(say('odds', { n: world.odds }));
           },
     );
   }
-  if (e.what === 'down') {
+  if (event.what === 'down') {
     keepTale();
     tell(say('settled'));
     put_('radio', say('settled'));
     radioIn = 5;
   }
-  if (e.what === 'awake') keepTale();
-  if (e.what === 'home') {
+  if (event.what === 'awake') keepTale();
+  if (event.what === 'home') {
     herald(say('walked'), 3);
     tell(say('walked'));
-    eye.x = w.me.x;
-    eye.z = w.me.z;
+    eye.x = world.me.x;
+    eye.z = world.me.z;
   }
 }
 
 // On the pause screen: give up the job, or walk home between two jobs. It takes a second press.
-const wayOut = () => (card || w.me.down || tale.end ? '' : tale.job ? 'giveUp' : 'walkHome');
+const wayOut = () => (card || world.me.down || tale.end ? '' : tale.job ? 'giveUp' : 'walkHome');
 function takeWayOut() {
   const key = wayOut();
   if (!key) return;
@@ -6193,8 +6222,8 @@ function takeWayOut() {
     urge(spoken(`${key}Sure`));
     return;
   }
-  if (key === 'giveUp') fail(w, tale, 'quit');
-  else walkHome(w, tale, spots);
+  if (key === 'giveUp') fail(world, tale, 'quit');
+  else walkHome(world, tale, spots);
   show('playing');
 }
 
@@ -6238,7 +6267,7 @@ function tellTale(dt) {
   }
   if (!tale.job && nextJob(tale) && (ringIn -= dt) <= 0) {
     ringIn = 2.6;
-    const v = near_(targets(w, tale, spots)[0], 90);
+    const v = near_(targets(world, tale, spots)[0], 90);
     if (v > 0)
       for (let k = 0; k < 8; k++) setTimeout(() => sound(k % 2 ? 1150 : 920, 0.05, 'triangle', k % 2 ? 1150 : 920, 0.1 * v), k * 55);
   }
@@ -6251,8 +6280,8 @@ function tellTale(dt) {
 }
 
 function drawTale(dt) {
-  const list = card || state === 'over' || state === 'won' ? [] : targets(w, tale, spots);
-  const at = spotOf(w);
+  const list = card || state === 'over' || state === 'won' ? [] : targets(world, tale, spots);
+  const at = spotOf(world);
   const { job } = tale;
   const doing = todo();
   const left = toGo();
@@ -6283,7 +6312,7 @@ function drawTale(dt) {
     if (!o) return;
     const live = o.state !== undefined || o.kind !== undefined;
     const r = live ? 2.6 : 2.2;
-    const up = calm() ? 0 : Math.sin(w.time * 3 + k) * 0.25;
+    const up = calm() ? 0 : Math.sin(world.time * 3 + k) * 0.25;
     m.position.set(o.x, (live ? 1.6 : 3) + up * 0.4, o.z);
     m.scale.set(r, live ? 3.2 : 6, r);
     m.material.color.set(o.foe ? PALETTE.red : PALETTE.yellow);
@@ -6294,7 +6323,7 @@ function drawTale(dt) {
   arrow.visible = far > 9;
   if (arrow.visible) {
     const a = Math.atan2(to.z - at.z, to.x - at.x);
-    const r = w.me.car ? 5.5 : 3.6;
+    const r = world.me.car ? 5.5 : 3.6;
     arrow.position.set(at.x + Math.cos(a) * r, 2.2, at.z + Math.sin(a) * r);
     arrow.rotation.y = -a;
   }
