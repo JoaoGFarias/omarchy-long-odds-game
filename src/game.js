@@ -134,7 +134,8 @@ function draw(dt) {
   for (n = 0; n < 60; n++) { const s = w.shots[n]; shotViews.setMatrixAt(n, s ? place(s.x, 1.1, s.z, Math.atan2(s.dz, s.dx)) : hide); } shotViews.instanceMatrix.needsUpdate = true;
   if (state === 'playing') { for (const s of sparks) { s.t += dt; s.x += s.vx * dt; s.y = Math.max(0.05, s.y + s.vy * dt); s.z += s.vz * dt; s.vy -= 9 * dt; s.vx *= 1 - dt; s.vz *= 1 - dt; } sparks = sparks.filter(s => s.t < s.life); }
   for (n = 0; n < 260; n++) { const s = sparks[n]; if (s) { const k = s.size * (1 - s.t / s.life * 0.7); hood.setMatrixAt(n, place(s.x, s.y, s.z, s.t * 5, k)); hood.setColorAt(n, s.color); } else hood.setMatrixAt(n, hide); } hood.instanceMatrix.needsUpdate = hood.instanceColor.needsUpdate = true;
-  meMark.visible = !me.car && !me.down; meMark.position.set(me.x, 0.06, me.z);
+  // A ring shows where you are, and an oval which car is yours.
+  const mine = me.car && CARS[me.car.kind]; meMark.visible = !me.down; meMark.position.set(at.x, 0.06, at.z); meMark.rotation.y = -at.angle; meMark.scale.set(mine ? mine.long / 2 + 0.7 : 1, 1, mine ? mine.wide / 2 + 1 : 1); meMark.material.opacity = mine ? 0.5 : 0.9;
   // Words and dials
   // A red rim after a hit. It swells and fades slowly, so that many hits never flash.
   pain = Math.max(0, pain - dt * 0.7); painShown = ease(painShown, me.hp < 25 && !me.down ? Math.max(pain, 0.35) : pain, 6); $('pain').style.opacity = painShown.toFixed(2);

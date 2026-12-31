@@ -40,7 +40,7 @@ function wheelTip() {
 }
 function ending() {
   const lines = [say(`t_${tale.end}`)]; if (tale.end === 'settle') lines.push(say(tale.respect.magpies >= 0 ? 'ines' : 'noInes')); lines.push(say(tale.late ? 'wasLate' : 'wasQuick'));
-  score = w.money; saved.remove('state'); endRound(true, { title: say(`e_${tale.end}`), detail: lines.join(LANG === 'zh' ? '' : ' ') }); urge(sentences([say(`e_${tale.end}`), ...lines], LANG));
+  score = w.money; saved.remove('state'); endRound(true, { title: say(`e_${tale.end}`), detail: lines.join('\n') }); urge(sentences([say(`e_${tale.end}`), ...lines], LANG));
 }
 function showTale(e) {
   if (e.what === 'job') { const name = say(`j_${e.id}`); log('info', 'job', e.id); openCard(name, say(e.by), say(`b_${e.id}`)); }
@@ -70,7 +70,7 @@ function drawTale(dt) {
   if (state === 'playing' && !card && doing !== saidTodo) { if (saidTodo) newIn = 1.5; saidTodo = doing; tell(doing); }
   newIn = Math.max(0, newIn - dt); $('todo').classList.toggle('new', newIn > 0);
   if (crash && left && left < leftWas) { herald(say('stops', { n: left })); tell(say('stops', { n: left })); } leftWas = left;
-  put_('todo-left', left ? say('stops', { n: left }) : ''); put_('todo-text', doing); put_('todo-time', job?.left != null ? clock_(job.left) : '');
+  put_('todo-left', left ? say('stops', { n: left }) : ''); put_('todo-text', doing); $('todo').hidden = !doing; put_('todo-time', job?.left != null ? clock_(job.left) : '');
   $('todo-time').classList.toggle('late', job?.left != null && job.left < 10);
   if (state === 'paused') put_('standing', say('respect', { list: FACTIONS.map(f => `${say(f)} ${tale.respect[f]}`).join(' · ') }));
   beams.forEach((m, k) => { const o = list[k]; m.visible = !!o; if (!o) return; const live = o.state !== undefined || o.kind !== undefined, r = live ? 2.6 : 2.2, up = calm() ? 0 : Math.sin(w.time * 3 + k) * 0.25; m.position.set(o.x, (live ? 1.6 : 3) + up * 0.4, o.z); m.scale.set(r, live ? 3.2 : 6, r); m.material.color.set(o.foe ? PALETTE.red : PALETTE.yellow); m.material.opacity = 0.3 + up * 0.2; });

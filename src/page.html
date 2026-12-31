@@ -21,7 +21,7 @@
   #hud > span, #tip { padding: 5px 12px; border-radius: 8px; background: color-mix(in srgb, var(--background) 86%, transparent); }
   #hud, #panel, #herald { visibility: hidden; } .playing #hud, .playing #panel, .playing #herald { visibility: visible; }
   #panel { position: fixed; inset: auto 20px 14px 20px; display: flex; align-items: center; gap: 10px; font-size: 16px; pointer-events: none; } #tip { margin-right: auto; } #tip:empty { visibility: hidden; } #panel button { pointer-events: auto; }
-  #herald { position: fixed; left: 50%; top: 70px; transform: translate(-50%, -12px); padding: 9px 26px; border-radius: 10px; font-size: 24px; font-weight: 700; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; background: color-mix(in srgb, var(--background) 92%, transparent); border: 2px solid var(--accent); } #herald.show { opacity: 1; transform: translate(-50%, 0); }
+  #herald { position: fixed; left: 50%; top: 160px; width: max-content; max-width: 88vw; box-sizing: border-box; text-align: center; transform: translate(-50%, -12px); padding: 9px 26px; border-radius: 10px; font-size: 24px; font-weight: 700; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; background: color-mix(in srgb, var(--background) 92%, transparent); border: 2px solid var(--accent); } #herald.show { opacity: 1; transform: translate(-50%, 0); }
   button { font: inherit; font-size: 17px; padding: 9px 16px; border-radius: 10px; cursor: pointer; color: var(--foreground); background: color-mix(in srgb, var(--foreground) 10%, var(--background)); border: 1px solid color-mix(in srgb, var(--foreground) 30%, transparent); } button:disabled { opacity: .45; cursor: default; } button b { color: var(--accent); }
   .row { display: flex; gap: 10px; justify-content: center; margin: 13px 0; } .row .on { border-color: var(--accent); outline: 2px solid var(--accent); }
   #stars { letter-spacing: 3px; } #stars b { display: inline-block; width: 13px; height: 13px; margin-right: 5px; transform: rotate(45deg); border: 2px solid var(--foreground); opacity: .35; } #stars b.on { background: var(--red); border-color: var(--red); opacity: 1; }
@@ -32,10 +32,10 @@
   #todo { position: fixed; left: 20px; top: 66px; max-width: min(420px, calc(100vw - 270px)); padding: 9px 15px; border-radius: 10px; font-size: 18px; line-height: 1.35; background: color-mix(in srgb, var(--background) 90%, transparent); border-left: 5px solid var(--yellow); pointer-events: none; } #todo b { display: flex; gap: 16px; align-items: baseline; font-size: 26px; } #todo b span:empty { display: none; } #todo-left { font-size: 18px; } #todo-time.late { color: var(--red-text); } #todo { outline: 2px solid transparent; transition: outline-color .3s; } #todo.new { outline-color: var(--yellow); }
   #pain { position: fixed; inset: 0; opacity: 0; pointer-events: none; visibility: hidden; box-shadow: inset 0 0 110px 26px var(--red); } .playing #pain { visibility: visible; }
   #radio { position: fixed; left: 50%; bottom: 66px; transform: translateX(-50%); width: max-content; max-width: min(760px, 88vw); padding: 7px 18px; border-radius: 8px; font-size: 18px; font-style: italic; text-align: center; background: color-mix(in srgb, var(--background) 92%, transparent); pointer-events: none; } #radio:empty { display: none; }
-  #card { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(620px, 88vw); max-height: 88vh; overflow: auto; box-sizing: border-box; padding: 24px 32px; border-radius: 14px; background: color-mix(in srgb, var(--background) 96%, transparent); border: 2px solid var(--yellow); font-size: 20px; line-height: 1.5; } #card h2 { margin: 0; font-size: 30px; color: var(--bright); } #card p { margin: 10px 0 0; } #card-who { font-weight: 700; } #card-who:empty { display: none; } #card .dim { font-size: 16px; }
+  #card { position: fixed; z-index: 1; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(620px, 88vw); max-height: 88vh; overflow: auto; box-sizing: border-box; padding: 24px 32px; border-radius: 14px; background: color-mix(in srgb, var(--background) 96%, transparent); border: 2px solid var(--yellow); font-size: 20px; line-height: 1.5; } #card h2 { margin: 0; font-size: 30px; color: var(--bright); } #card p { margin: 10px 0 0; } #card-who { font-weight: 700; } #card-who:empty { display: none; } #card .dim { font-size: 16px; }
   @media (max-height: 640px) { #card { font-size: 15px; padding: 12px 20px; } #card h2 { font-size: 20px; } #todo { font-size: 14px; } #todo b { font-size: 18px; } #todo-left { font-size: 14px; } }
   @media (max-height: 420px) { #hud { inset: 6px 10px auto 10px; font-size: 13px; gap: 6px; } #hud > span, #tip, #gun { padding: 3px 8px; } #stars b { width: 9px; height: 9px; margin-right: 3px; } #panel { inset: auto 10px 6px 10px; font-size: 13px; } .bar { width: 110px; height: 14px; } #map { width: 104px; height: 104px; top: 38px; right: 10px; } #todo { left: 10px; top: 38px; max-width: calc(100vw - 160px); padding: 5px 10px; font-size: 13px; } #herald { top: 104px; font-size: 16px; padding: 5px 14px; } #radio { bottom: 38px; font-size: 13px; padding: 4px 12px; } #card { font-size: 13.5px; line-height: 1.4; padding: 8px 16px; width: min(560px, 94vw); } #card h2 { font-size: 17px; } #card p { margin-top: 5px; } #card .dim { font-size: 13px; } .pay { font-size: 16px; } }
-  #over-detail { max-width: 720px; line-height: 1.5; margin: 0 auto; }
+  #over-detail { white-space: pre-line; max-width: 720px; line-height: 1.5; margin: 0 auto; }
   [hidden] { display: none !important; }
   #title h1 { margin-bottom: 6px; } #title p { margin: 5px 0; } #title .row { margin: 9px 0; }
   #help table { margin: 12px auto; border-spacing: 20px 6px; font-size: 18px; text-align: left; }
@@ -46,10 +46,10 @@
 <script src="../three.min.js"></script>
 </head>
 <body>
+<div id="pain" aria-hidden="true"></div>
 <div id="hud"><span id="score">0</span><span id="odds"></span><span id="stars" aria-hidden="true"></span><span class="dim"><span data-say="best"></span> <span id="best">—</span></span></div>
 
 <div id="herald" aria-hidden="true"></div>
-<div id="pain" aria-hidden="true"></div>
 <div id="todo"><span id="todo-text"></span><b><span id="todo-time"></span><span id="todo-left"></span></b></div>
 <div id="radio" aria-hidden="true"></div>
 <div id="card" hidden><h2 id="card-name"></h2><p id="card-who"></p><p id="card-text"></p><p class="dim" data-say="cardKey"></p></div>
