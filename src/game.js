@@ -81,7 +81,7 @@ function build() {
   buildGlow(0.3, 0.86); $('stars').innerHTML = '<b></b>'.repeat(6); w = newWorld(TOWN); buildTown(w.city); buildTale(); dressTitle(); eye.x = w.me.x; eye.z = w.me.z;
 }
 function resized() { fitPixels(); }
-function reset() { w = newWorld(TOWN); if (!FIXED_SEED) w.roll = dice(1 + Math.floor(random() * 1e9)); openTale(); for (const v of carViews.values()) scene.remove(v); carViews.clear(); sparks = []; rings = []; score = w.money; eye.x = w.me.x; eye.z = w.me.z; }
+function reset() { w = newWorld(TOWN); if (!FIXED_SEED) w.roll = dice(1 + Math.floor(random() * 1e9)); openTale(); for (const v of carViews.values()) scene.remove(v); carViews.clear(); sparks = []; rings = []; score = w.money; pain = 0; eye.x = w.me.x; eye.z = w.me.z; }
 function herald(text, seconds = 1.8) { $('herald').textContent = text; $('herald').className = 'show'; clearTimeout(herald.timer); herald.timer = setTimeout(() => { $('herald').className = ''; }, seconds * 1000); }
 
 const near_ = (e, reach = 60) => clamp(1 - Math.hypot(e.x - spotOf(w).x, e.z - spotOf(w).z) / reach, 0, 1);
@@ -89,23 +89,24 @@ function burst(x, y, z, n, color, speed, life, size) { for (let k = 0; k < n && 
 function show_(e) {
   showTale(e); const v = near_(e), red = mix(PALETTE.red, '#a00000', 0.55);
   if (e.what === 'earn') { score = w.money; const d = document.createElement('div'); d.className = 'pay'; d.textContent = `+${e.much}`; const p = V3.set(e.x, 2, e.z).project(camera); d.style.left = `${(p.x + 1) * 50}%`; d.style.top = `${(1 - p.y) * 50}%`; document.body.append(d); setTimeout(() => d.remove(), 900); }
-  if (e.what === 'dead') { burst(e.x, 0.8, e.z, 14, red, 5, 0.6, 0.16); noise(0.12, 420, 0.35 * v); }
-  if (e.what === 'hit' || e.what === 'thump') { burst(e.x, 1, e.z, 5, red, 3, 0.4, 0.12); noise(0.07, 500, 0.25 * v); }
+  if (e.what === 'dead') { burst(e.x, 0.8, e.z, 14, red, 5, 0.6, 0.16); noise(0.12, 0.35 * v, 420); }
+  if (e.what === 'hit' || e.what === 'thump') { burst(e.x, 1, e.z, 5, red, 3, 0.4, 0.12); noise(0.07, 0.25 * v, 500); }
   if (e.what === 'clang' || e.what === 'chip') { burst(e.x, 1, e.z, 4, new THREE.Color('#ffe9a8'), 5, 0.25, 0.08); sound(900, 0.04, 'square', 500, 0.05 * v); }
-  if (e.what === 'crash') { burst(e.x, 0.8, e.z, Math.min(16, e.hard), new THREE.Color('#ffd98a'), 6, 0.35, 0.1); noise(0.12 + e.hard * 0.01, 700, Math.min(0.6, e.hard / 30) * v); if (e.mine && !calm()) shake = Math.min(0.6, e.hard / 40); }
-  if (e.what === 'shot') { noise(e.gun === 'scatter' ? 0.2 : 0.07, e.gun === 'scatter' ? 700 : 1600, 0.3 * v); }
-  if (e.what === 'blast') { rings.push({ x: e.x, z: e.z, t: 0 }); burst(e.x, 1, e.z, 46, new THREE.Color('#ffb347'), 13, 0.7, 0.55); burst(e.x, 1.5, e.z, 26, new THREE.Color('#4a4038'), 6, 1.6, 0.9); noise(0.9, 240, 0.9 * v); if (!calm()) shake = 0.9 * v; }
+  if (e.what === 'crash') { burst(e.x, 0.8, e.z, Math.min(16, e.hard), new THREE.Color('#ffd98a'), 6, 0.35, 0.1); noise(0.12 + e.hard * 0.01, Math.min(0.6, e.hard / 30) * v, 700); if (e.mine && !calm()) shake = Math.min(0.6, e.hard / 40); }
+  if (e.what === 'shot') { noise(e.gun === 'scatter' ? 0.2 : 0.07, 0.3 * v, e.gun === 'scatter' ? 700 : 1600); }
+  if (e.what === 'blast') { rings.push({ x: e.x, z: e.z, t: 0 }); burst(e.x, 1, e.z, 46, new THREE.Color('#ffb347'), 13, 0.7, 0.55); burst(e.x, 1.5, e.z, 26, new THREE.Color('#4a4038'), 6, 1.6, 0.9); noise(0.9, 0.9 * v, 240); if (!calm()) shake = 0.9 * v; }
+  if (e.what === 'ouch') { pain = Math.min(1, pain + e.much / 25); if (e.much > 3) noise(0.09, 0.2, 260); }
   if (e.what === 'in') { herald(say(e.kind)); tell(say(e.kind)); sound(180, 0.08, 'square', 120, 0.08); } if (e.what === 'out' || e.what === 'thrown') sound(150, 0.07, 'square', 100, 0.07);
   if (e.what === 'crate') { herald(say(e.kind)); tell(say(e.kind)); sound(520, 0.1, 'triangle', 1040, 0.16); }
   if (e.what === 'down') { herald(say(e.how), 3); urge(say(e.how)); sound(220, 0.7, 'sawtooth', 60, 0.16); }
 }
 
-let aimed = 0;
+let aimed = 0, pain = 0, painShown = 0;
 function update(dt) {
   if (tellTale(dt)) return;
   const { me } = w, dx = (isHeld('right') ? 1 : 0) - (isHeld('left') ? 1 : 0), dy = (isHeld('down') ? 1 : 0) - (isHeld('up') ? 1 : 0), clicked = wasClicked(0); if (clicked) aimed = 0.25; aimed = Math.max(0, aimed - dt);
   let aim = null; if (!me.car && aimed) { const p = pickPlane(1); if (p) aim = Math.atan2(p.z - me.z, p.x - me.x); }
-  if (wasPressed('door')) { if (phone()) startJob(w, tale, spots); else if (!door(w)) sound(140, 0.06, 'triangle', 100, 0.1); } if (wasPressed('swap')) { const have = Object.keys(GUNS).filter(k => me.ammo[k] > 0); if (have.length) { me.gun = have[(have.indexOf(me.gun) + 1) % have.length]; sound(400, 0.04, 'square', 500, 0.05); } }
+  if (wasPressed('door')) { if (phone()) startJob(w, tale, spots); else if (!me.down && !door(w)) { sound(140, 0.06, 'triangle', 100, 0.1); const why = say(!me.car ? 'noCar' : speedOf(me.car) > 9 ? 'tooFast' : 'noRoom'); herald(why); urge(why); } } if (wasPressed('swap')) { const have = Object.keys(GUNS).filter(k => me.ammo[k] > 0); if (have.length) { me.gun = have[(have.indexOf(me.gun) + 1) % have.length]; sound(400, 0.04, 'square', 500, 0.05); } }
   if (wasPressed('info')) urge(say('stands', { hp: Math.ceil(me.hp), n: w.money, w: wanted(w), todo: todo() }));
   tick(w, me.car ? { gas: -dy, steer: dx, hand: isHeld('action'), shoot: isHeld('fire'), aim: null } : { x: dx, y: dy, shoot: isHeld('action') || isHeld('fire') || aimed > 0, aim }, dt); follow(w, tale, spots, dt);
   const happened = w.events.splice(0); for (const e of happened) show_(e);
@@ -135,8 +136,10 @@ function draw(dt) {
   for (n = 0; n < 260; n++) { const s = sparks[n]; if (s) { const k = s.size * (1 - s.t / s.life * 0.7); hood.setMatrixAt(n, place(s.x, s.y, s.z, s.t * 5, k)); hood.setColorAt(n, s.color); } else hood.setMatrixAt(n, hide); } hood.instanceMatrix.needsUpdate = hood.instanceColor.needsUpdate = true;
   meMark.visible = !me.car && !me.down; meMark.position.set(me.x, 0.06, me.z);
   // Words and dials
+  // A red rim after a hit. It swells and fades slowly, so that many hits never flash.
+  pain = Math.max(0, pain - dt * 0.7); painShown = ease(painShown, me.hp < 25 && !me.down ? Math.max(pain, 0.35) : pain, 6); $('pain').style.opacity = painShown.toFixed(2);
   put_('odds', say('odds', { n: w.odds })); [...$('stars').children].forEach((b, k) => b.classList.toggle('on', k < wanted(w))); $('hp').style.width = `${me.hp}%`; $('vest').style.width = `${me.armour}%`; put_('gun', me.gun ? `${say(me.gun)} ${me.ammo[me.gun]}` : say('bare'));
-  const by = !me.car && !me.down && w.cars.some(c => !c.wreck && Math.hypot(c.x - me.x, c.z - me.z) < CARS[c.kind].long / 2 + 1.4); tip_(state !== 'playing' || card ? '' : phone() ? 'tipPhone' : by ? 'tipDoor' : '');
+  const by = !me.car && !me.down && w.cars.some(c => !c.wreck && Math.hypot(c.x - me.x, c.z - me.z) < CARS[c.kind].long / 2 + 1.4); tip_(state !== 'playing' || card ? '' : phone() ? 'tipPhone' : wheelTip() || (by ? 'tipDoor' : ''));
   if (wanted(w) !== told) { told = wanted(w); tell(say('wantedNow', { n: told })); }
   const c = $('map').getContext('2d'), k = 20 / TILE; c.save(); c.clearRect(0, 0, 180, 180); c.translate(90, 90); c.scale(0.19, 0.19); c.drawImage(mapBase, -at.x * k, -at.z * k); c.fillStyle = css(mix(C_.slab, BG, 0.45)); for (const h of w.city.buildings) c.fillRect((h.x * TILE - at.x) * k, (h.y * TILE - at.z) * k, h.w * 20, h.h * 20); c.restore();
   const dot = (o, color, r) => { c.fillStyle = color; c.beginPath(); c.arc(90 + (o.x - at.x) * k * 0.19, 90 + (o.z - at.z) * k * 0.19, r, 0, 7); c.fill(); }; for (const q of w.crates) if (!q.back) dot(q, PALETTE.yellow, 2.5); for (const q of w.police) dot(q.car, PALETTE.blue, 4); for (const q of w.sprays) if (!q.back) dot(q, PALETTE.magenta, 3.5); for (const q of w.people) if (q.foe && q.state !== 'dead') dot(q, PALETTE.red, 3);

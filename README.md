@@ -12,30 +12,42 @@ Ada Rusk drove an ambulance, until the night she was late. Now the payphones of 
 - Repainting a car makes the police forget it. Friends come along when a job goes wrong too often.
 - The story is saved after every job.
 
+## Install
+
+```bash
+omarchy games vibes install https://github.com/JoaoGFarias/omarchy-long-odds-game.git
+```
+
+It then appears in Game Vibes as **The Long Odds**. To remove it: `omarchy games vibes remove long-odds`.
+
 ## Play
 
 | Key | What it does |
 | --- | --- |
 | Arrows or WASD | Walk, or drive and steer |
-| E | Get into a car or out of it, or pick up a ringing phone |
+| E or Enter | Get into a car or out of it, or pick up a ringing phone |
 | Space | Shoot on foot; handbrake in a car |
 | X | Shoot from a car |
 | C | Next weapon |
 | Mouse | Aim and shoot, on foot |
 | I | Read out where things stand |
+| N | New story, on the title |
 | O | Options, when paused or on the title |
 | Esc or P | Pause, resume, or go back to the list |
 | M | Sound on or off |
 
-With a gamepad, the stick or the cross stands for the arrows and the triggers drive. A shoots or pulls the handbrake, X shoots from a car, Y gets in, out, or picks up the phone, the right bumper changes weapon, Start pauses.
+With a gamepad, the stick or the cross stands for the arrows and the triggers drive. A shoots or pulls the handbrake, X shoots from a car, Y gets in, out, or picks up the phone, the right bumper changes weapon, the left one reads out, Start pauses. On the title, pause, end and options screens the stick or the cross goes from button to button, A presses and B goes back.
+
+Follow the yellow arrow: it points to the ringing phone, and then to wherever the job goes on. What to do now stands at the top left, with the clock when there is one.
 
 One HTML file drawn with three.js, with nothing to download. It follows your Omarchy theme: a city by day in a light theme, by night in a dark one.
 
 ## For everyone
 
-- English, Portuguese, Spanish, French and German. It follows your system, or choose in the options. The translations were made by an AI and no native speaker has checked them yet, so corrections are welcome.
+- English, Portuguese, Spanish, French, German and Chinese (Simplified). It follows your system, or choose in the options. The translations were made by an AI and no native speaker has checked them yet, so corrections are welcome.
 - Playable by keyboard alone or with a gamepad.
 - Jobs, messages and the state of things are read out by screen readers, but moving through the city needs sight. Nobody has tested it with a real screen reader.
+- What you hear you can also see: a ringing phone, hits, the last seconds of a clock, the police, the radio.
 - Options (O) for less movement and no glow. Less movement is the default if your system asks for it. Text colours are adjusted where a theme would make them hard to read.
 - If something goes wrong, the options have a log to look at or save. It stays on your computer, and leaves out file paths.
 
@@ -51,6 +63,5 @@ Change the parts in `src/`, then run `npm run build` to put them together into `
 ## Notes
 
 It makes no network requests. Built with Claude Code.
-
 
 Licensed under the [MIT licence](LICENSE). The frame around the game (menus, input, loop) grew out of Omarchy's game template, also under the MIT licence, with its own notice in `LICENSE-omarchy`.

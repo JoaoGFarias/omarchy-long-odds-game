@@ -2,7 +2,7 @@ async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); for (let i
   // The page was loaded again: the story goes on where it was saved. Then the last job, once for each ending.
   const out = {}, errs = [], ends = [], $ = id => document.getElementById(id), key = (k, c = k) => { for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { key: k, code: c, bubbles: true })); };
   const until = async f => { for (let i = 0; i < 200 && !f(); i++) await wait(30); return !!f(); }, shut = async () => { if (!await until(() => T.card)) return false; await wait(550); key(' ', 'Space'); return until(() => !T.card); }; addEventListener('error', e => errs.push(e.message));
-  out.offered = !$('resume').hidden && !$('fresh').hidden && $('begin').hidden; key(' ', 'Space'); await until(() => T.state === 'playing'); out.resumed = T.tale.done.length === 1 && T.w.money === 200 && T.w.odds === 2;
+  out.offered = !$('resume').hidden && !$('fresh').hidden && $('begin').hidden && /1 of 12/.test($('progress').textContent); key(' ', 'Space'); await until(() => T.state === 'playing'); out.resumed = T.tale.done.length === 1 && T.w.money === 200 && T.w.odds === 2;
   T.w.events.push({ what: 'down', how: 'dead' }); T.tick(1); await wait(60); key('Escape', 'Escape'); await until(() => T.state === 'paused');
   for (const place of ['quay', 'exchange', 'phone1']) {
     T.show('title'); await wait(80); key('n', 'KeyN'); await until(() => T.state === 'playing' && !T.tale.done.length); const { tale, w } = T; tale.done = ['wrong', 'hands', 'act', 'scrap', 'hours', 'even', 'heat', 'slips', 'fixed', 'late', 'closing']; tale.respect.magpies = place === 'quay' ? 30 : -30;

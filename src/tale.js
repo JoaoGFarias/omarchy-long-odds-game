@@ -1,10 +1,10 @@
 // ---- The story on screen: phones, cards, the arrow, what to do now, saving and the endings --------
 // The rules are in story.js. While a card is open the city waits, so there is time to read it.
-let tale = newStory(), spots, card = null, after = [], ringIn = 0, radioIn = 0, radioSays = '', arrow, beams = [], fresh_ = false, lastCount = 0;
+let tale = newStory(), spots, card = null, after = [], ringIn = 0, radioIn = 0, radioSays = '', arrow, beams = [], fresh_ = false, lastCount = 0, saidTodo = '', newIn = 0, leftWas = 0;
 const kept = () => FIXED_SEED ? null : saved.get('state', null);
 function keepTale() { if (FIXED_SEED) return; const { done, respect, late, won, tries } = tale; saved.set('state', { done, respect, late, won, tries, odds: w.odds, money: w.money }); }
 function openTale() {
-  const old = fresh_ ? null : kept(); fresh_ = false; tale = newStory(); card = null; after = []; radioIn = 0; $('card').hidden = true; put_('radio', '');
+  const old = fresh_ ? null : kept(); fresh_ = false; tale = newStory(); card = null; after = []; radioIn = 0; saidTodo = ''; $('card').hidden = true; put_('radio', '');
   if (old) { const { odds, money, ...story } = old; Object.assign(tale, story, { job: null, end: null }); w.odds = odds; w.money = money; }
 }
 // A drawing painted on the ground.
@@ -23,27 +23,38 @@ function buildTale() {
   arrow = new THREE.Group(); const flat = (size, color, y) => { const m = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true })); m.scale.setScalar(size); m.renderOrder = 9 + y; arrow.add(m); }; flat(1.35, BG, 0); flat(1, PALETTE.yellow, 1); scene.add(arrow);
   const tube = new THREE.CylinderGeometry(1, 1, 1, 28, 1, true); for (let k = 0; k < 8; k++) { const m = new THREE.Mesh(tube, new THREE.MeshBasicMaterial({ color: PALETTE.yellow, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false })); m.visible = false; scene.add(m); beams.push(m); }
 }
-function openCard(name, who, text, then) { card = { age: 0, then }; put_('card-name', name); put_('card-who', who); put_('card-text', text); $('card').hidden = false; urge(`${name}. ${who ? `${who}: ` : ''}${text}`); }
+function openCard(name, who, text, then) { card = { age: 0, then }; put_('card-name', name); put_('card-who', who); put_('card-text', text); $('card').hidden = false; urge(sentences([name, who ? say('says', { who, text }) : text], LANG)); }
 function closeCard() { const { then } = card; card = null; $('card').hidden = true; sound(700, 0.05, 'triangle', 500, 0.08); then?.(); }
 const clock_ = s => `${Math.floor(s / 60)}:${String(Math.ceil(s) % 60 === 0 && s % 60 ? 59 : Math.floor(s % 60)).padStart(2, '0')}`;
+// How many are still to go, where a step has several: knocks, patients, corners, people to bring down.
+function toGo() {
+  const { job } = tale, step = job && JOBS.find(j => j.id === job.id).steps[job.step]; if (!step) return 0;
+  return { crash: step.n - job.got, rounds: step.at?.length - job.seen.length, race: step.at?.length - job.got, fight: job.cast.filter(p => p.state !== 'dead').length }[step.do] ?? 0;
+}
 const todo = () => tale.job ? say(`s_${tale.job.id}${tale.job.step}`) : nextJob(tale) ? say('ringing') : '';
-const phone = () => !tale.job && !tale.end && !w.me.car && !w.me.down && nextJob(tale) && Math.hypot(w.me.x - targets(w, tale, spots)[0].x, w.me.z - targets(w, tale, spots)[0].z) < 3;
+const byPhone = reach => !tale.job && !tale.end && !w.me.down && nextJob(tale) && Math.hypot(spotOf(w).x - targets(w, tale, spots)[0].x, spotOf(w).z - targets(w, tale, spots)[0].z) < reach, phone = () => !w.me.car && byPhone(3);
+// At the wheel: what to do at a phone, or on a spot that is driven over too fast.
+function wheelTip() {
+  if (!w.me.car) return ''; if (byPhone(10)) return 'tipOut'; const { job } = tale, step = job && JOBS.find(j => j.id === job.id).steps[job.step];
+  return step && ['go', 'rounds'].includes(step.do) && speedOf(w.me.car) >= 6 && targets(w, tale, spots).some(q => q !== job.car && Math.hypot(q.x - w.me.car.x, q.z - w.me.car.z) < 13) ? 'tipStop' : '';
+}
 function ending() {
   const lines = [say(`t_${tale.end}`)]; if (tale.end === 'settle') lines.push(say(tale.respect.magpies >= 0 ? 'ines' : 'noInes')); lines.push(say(tale.late ? 'wasLate' : 'wasQuick'));
-  score = w.money; saved.remove('state'); endRound(true, { title: say(`e_${tale.end}`), detail: lines.join(' ') }); urge(`${say(`e_${tale.end}`)}. ${lines.join(' ')}`);
+  score = w.money; saved.remove('state'); endRound(true, { title: say(`e_${tale.end}`), detail: lines.join(LANG === 'zh' ? '' : ' ') }); urge(sentences([say(`e_${tale.end}`), ...lines], LANG));
 }
 function showTale(e) {
   if (e.what === 'job') { const name = say(`j_${e.id}`); log('info', 'job', e.id); openCard(name, say(e.by), say(`b_${e.id}`)); }
-  if (e.what === 'step' && !card) { const text = todo(); tell(text); sound(620, 0.09, 'triangle', 930, 0.12); }
-  if (e.what === 'stop') { if (e.left) herald(say('stops', { n: e.left })); sound(740, 0.12, 'triangle', 1100, 0.16); }
+  if (e.what === 'step' && !card) { sound(620, 0.09, 'triangle', 930, 0.12); }
+  if (e.what === 'stop') { if (e.left) { herald(say('stops', { n: e.left })); tell(say('stops', { n: e.left })); } sound(740, 0.12, 'triangle', 1100, 0.16); }
   if (e.what === 'crushed') { herald(say('crushed'), 3); tell(say('crushed')); noise(0.8, 0.6, 300); if (!calm()) shake = 0.4; }
   if (e.what === 'spray') { herald(say('sprayed'), 3); tell(say('sprayed')); noise(0.6, 0.25, 5000); }
-  if (e.what === 'failed') { log('info', 'failed', { id: e.id, why: e.why }); herald(`${say('failed')}: ${say(`f_${e.why}`)}`, 4); tell(`${say('failed')}: ${say(`f_${e.why}`)}`); sound(300, 0.5, 'sawtooth', 90, 0.12); keepTale(); }
+  if (e.what === 'failed') { log('info', 'failed', { id: e.id, why: e.why }); const text = say('failed', { why: say(`f_${e.why}`) }); herald(text, 4); tell(text); sound(300, 0.5, 'sawtooth', 90, 0.12); keepTale(); }
   if (e.what === 'done') {
     log('info', 'done', { id: e.id, odds: w.odds, money: w.money }); [523, 659, 784].forEach((f, k) => setTimeout(() => sound(f, 0.25, 'triangle', f, 0.14), k * 110)); score = w.money; keepTale();
-    openCard(`${say('done')}: ${say(`j_${e.id}`)}`, '', say(`d_${e.id}`), tale.end ? ending : () => { radioSays = say(`r_${e.id}`); radioIn = 2.5; tell(say('odds', { n: w.odds })); });
+    openCard(say('done', { job: say(`j_${e.id}`) }), '', say(`d_${e.id}`), tale.end ? ending : () => { radioSays = say(`r_${e.id}`); radioIn = 2.5; tell(say('odds', { n: w.odds })); });
   }
-  if (e.what === 'down') { keepTale(); tell(say('settled')); }
+  if (e.what === 'down') { keepTale(); tell(say('settled')); put_('radio', say('settled')); radioIn = 5; }
+  if (e.what === 'awake') keepTale();
 }
 // One step of the story. Returns true while a card holds the city still.
 function tellTale(dt) {
@@ -55,14 +66,19 @@ function tellTale(dt) {
 }
 function drawTale(dt) {
   const list = card || state === 'over' || state === 'won' ? [] : targets(w, tale, spots), at = spotOf(w), { job } = tale;
-  put_('todo-text', todo()); put_('todo-time', job?.left != null ? clock_(job.left) : '');
+  const doing = todo(), left = toGo(), crash = job && JOBS.find(j => j.id === job.id).steps[job.step]?.do === 'crash';
+  if (state === 'playing' && !card && doing !== saidTodo) { if (saidTodo) newIn = 1.5; saidTodo = doing; tell(doing); }
+  newIn = Math.max(0, newIn - dt); $('todo').classList.toggle('new', newIn > 0);
+  if (crash && left && left < leftWas) { herald(say('stops', { n: left })); tell(say('stops', { n: left })); } leftWas = left;
+  put_('todo-left', left ? say('stops', { n: left }) : ''); put_('todo-text', doing); put_('todo-time', job?.left != null ? clock_(job.left) : '');
   $('todo-time').classList.toggle('late', job?.left != null && job.left < 10);
-  if (state === 'paused') put_('standing', `${say('respect')}: ${FACTIONS.map(f => `${say(f)} ${tale.respect[f]}`).join(' · ')}`);
+  if (state === 'paused') put_('standing', say('respect', { list: FACTIONS.map(f => `${say(f)} ${tale.respect[f]}`).join(' · ') }));
   beams.forEach((m, k) => { const o = list[k]; m.visible = !!o; if (!o) return; const live = o.state !== undefined || o.kind !== undefined, r = live ? 2.6 : 2.2, up = calm() ? 0 : Math.sin(w.time * 3 + k) * 0.25; m.position.set(o.x, (live ? 1.6 : 3) + up * 0.4, o.z); m.scale.set(r, live ? 3.2 : 6, r); m.material.color.set(o.foe ? PALETTE.red : PALETTE.yellow); m.material.opacity = 0.3 + up * 0.2; });
   const to = list.slice().sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z))[0], far = to ? Math.hypot(to.x - at.x, to.z - at.z) : 0; arrow.visible = far > 9;
   if (arrow.visible) { const a = Math.atan2(to.z - at.z, to.x - at.x), r = w.me.car ? 5.5 : 3.6; arrow.position.set(at.x + Math.cos(a) * r, 2.2, at.z + Math.sin(a) * r); arrow.rotation.y = -a; }
   return list;
 }
 function screenInput(code) { if (state === 'title' && code === 'n') { fresh_ = true; startRound(); return true; } return false; }
-function dressTitle() { const old = kept(); $('begin').hidden = !!old; $('resume').hidden = $('fresh').hidden = !old; }
+function dressTitle() { const old = kept(); $('begin').hidden = !!old; $('resume').hidden = $('fresh').hidden = $('progress').hidden = !old; if (old) put_('progress', say('progress', { n: old.done.length, all: JOBS.length, odds: say('odds', { n: old.odds }) })); }
+$('card').onclick = () => { if (card?.age > 0.4) closeCard(); };
 $('fresh').onclick = () => { fresh_ = true; startRound(); };
