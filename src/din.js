@@ -24,6 +24,8 @@ export function revs(car) {
 // The engines that run, told how long ago it asked last. Returns the ones to be heard, nearest and hardest at work first:
 // { car, volume, pitch, tone, side }. How hard one works shows in how much faster it got, not in what its driver wanted.
 export function engines(ears, running, mine, at, dt) {
+  // Stryker disable next-line EqualityOperator: right at the limit nobody hears it either way
+  const loudEnough = e => e.volume > 0.004;
   const rank = e => e.car === mine ? 9 : e.volume;
   for (const car of ears.engines.keys()) if (!running.includes(car)) ears.engines.delete(car);
   const heard = running.map(car => {
@@ -32,8 +34,7 @@ export function engines(ears, running, mine, at, dt) {
     // Stryker disable next-line EqualityOperator: when both are the same there is nothing to catch up with
     const now = between((pace - e.pace) / dt / k.push, 0, 1); e.pace = pace; e.work += (now - e.work) * (1 - Math.exp(-dt * (now > e.work ? 9 : 3)));
     return { car, volume: car.wreck ? 0 : (0.16 + 0.24 * pace / k.top + 0.6 * e.work) * (car === mine ? 1 : nearness(car, at)), pitch: low * (0.92 + 0.16 * e.own) * (1 + 1.5 * rev), tone: 160 + 420 * rev + (500 + 700 * rough) * e.work, side: car === mine ? 0 : sideOf(car, at) };
-  // Stryker disable next-line EqualityOperator: right at the limit nobody hears it either way
-  }).filter(e => e.volume > 0.004).sort((a, b) => rank(b) - rank(a)).slice(0, VOICES);
+  }).filter(loudEnough).sort((a, b) => rank(b) - rank(a)).slice(0, VOICES);
   // A street full of cars is no louder than a few of them.
   const others = heard.filter(e => e.car !== mine), sum = others.reduce((s, e) => s + e.volume, 0), share = Math.min(1, FULL / sum); for (const e of others) e.volume *= share;
   return heard;
