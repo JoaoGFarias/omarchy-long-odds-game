@@ -101,6 +101,7 @@ function show_(e) {
   if (e.what === 'down') { herald(say(e.how), 3); urge(say(e.how)); sound(220, 0.7, 'sawtooth', 60, 0.16); }
 }
 
+const pausesAway = () => true;             // the city never stands still: it waits when the player turns to another window
 let aimed = 0, pain = 0, painShown = 0;
 function update(dt) {
   if (tellTale(dt)) return;
