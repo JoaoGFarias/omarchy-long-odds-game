@@ -1655,7 +1655,7 @@ function draw(dt) {
   const mine = me.car && CARS[me.car.kind]; meMark.visible = !me.down; meMark.position.set(at.x, 0.06, at.z); meMark.rotation.y = -at.angle; meMark.scale.set(mine ? mine.long / 2 + 0.7 : 1, 1, mine ? mine.wide / 2 + 1 : 1); meMark.material.opacity = mine ? 0.5 : 0.9;
   // Words and dials
   // A red rim after a hit. It swells and fades slowly, so that many hits never flash.
-  pain = Math.max(0, pain - dt * 0.7); painShown = ease(painShown, me.hp < 25 && !me.down ? Math.max(pain, 0.35) : pain, 6); $('pain').style.opacity = painShown.toFixed(2);
+  pain = Math.max(0, pain - dt * 0.7); painShown = ease(painShown, me.hp < 25 && !me.down ? Math.max(pain, 0.35) : pain, 6); $('pain').style.opacity = (painShown * 0.8).toFixed(2);
   put_('odds', say('odds', { n: w.odds })); [...$('stars').children].forEach((b, k) => b.classList.toggle('on', k < wanted(w))); $('hp').style.width = `${me.hp}%`; $('vest').style.width = `${me.armour}%`; put_('gun', me.gun ? `${say(me.gun)} ${me.ammo[me.gun]}` : say('bare'));
   const by = !me.car && !me.down && w.cars.some(c => !c.wreck && Math.hypot(c.x - me.x, c.z - me.z) < CARS[c.kind].long / 2 + 1.4); tip_(state !== 'playing' || card ? '' : phone() ? 'tipPhone' : wheelTip() || (by ? 'tipDoor' : ''));
   if (wanted(w) !== told) { told = wanted(w); tell(say('wantedNow', { n: told })); }
@@ -1690,7 +1690,7 @@ function buildTale() {
   arrow = new THREE.Group(); const flat = (size, color, y) => { const m = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true })); m.scale.setScalar(size); m.renderOrder = 9 + y; arrow.add(m); }; flat(1.35, BG, 0); flat(1, PALETTE.yellow, 1); scene.add(arrow);
   const tube = new THREE.CylinderGeometry(1, 1, 1, 28, 1, true); for (let k = 0; k < 8; k++) { const m = new THREE.Mesh(tube, new THREE.MeshBasicMaterial({ color: PALETTE.yellow, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false })); m.visible = false; scene.add(m); beams.push(m); }
 }
-function openCard(name, who, text, then) { card = { age: 0, then }; put_('card-name', name); put_('card-who', who); put_('card-text', text); $('card').hidden = false; urge(sentences([name, who ? say('says', { who, text }) : text], LANG)); }
+function openCard(name, who, text, then) { card = { age: 0, then }; put_('card-name', name); put_('card-who', who); put_('card-text', text); $('card').hidden = false; $('herald').className = ''; urge(sentences([name, who ? say('says', { who, text }) : text], LANG)); }
 function closeCard() { const { then } = card; card = null; $('card').hidden = true; sound(700, 0.05, 'triangle', 500, 0.08); then?.(); }
 const clock_ = s => `${Math.floor(s / 60)}:${String(Math.ceil(s) % 60 === 0 && s % 60 ? 59 : Math.floor(s % 60)).padStart(2, '0')}`;
 // How many are still to go, where a step has several: knocks, patients, corners, people to bring down.

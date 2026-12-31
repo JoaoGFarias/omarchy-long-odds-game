@@ -138,7 +138,7 @@ function draw(dt) {
   const mine = me.car && CARS[me.car.kind]; meMark.visible = !me.down; meMark.position.set(at.x, 0.06, at.z); meMark.rotation.y = -at.angle; meMark.scale.set(mine ? mine.long / 2 + 0.7 : 1, 1, mine ? mine.wide / 2 + 1 : 1); meMark.material.opacity = mine ? 0.5 : 0.9;
   // Words and dials
   // A red rim after a hit. It swells and fades slowly, so that many hits never flash.
-  pain = Math.max(0, pain - dt * 0.7); painShown = ease(painShown, me.hp < 25 && !me.down ? Math.max(pain, 0.35) : pain, 6); $('pain').style.opacity = painShown.toFixed(2);
+  pain = Math.max(0, pain - dt * 0.7); painShown = ease(painShown, me.hp < 25 && !me.down ? Math.max(pain, 0.35) : pain, 6); $('pain').style.opacity = (painShown * 0.8).toFixed(2);
   put_('odds', say('odds', { n: w.odds })); [...$('stars').children].forEach((b, k) => b.classList.toggle('on', k < wanted(w))); $('hp').style.width = `${me.hp}%`; $('vest').style.width = `${me.armour}%`; put_('gun', me.gun ? `${say(me.gun)} ${me.ammo[me.gun]}` : say('bare'));
   const by = !me.car && !me.down && w.cars.some(c => !c.wreck && Math.hypot(c.x - me.x, c.z - me.z) < CARS[c.kind].long / 2 + 1.4); tip_(state !== 'playing' || card ? '' : phone() ? 'tipPhone' : wheelTip() || (by ? 'tipDoor' : ''));
   if (wanted(w) !== told) { told = wanted(w); tell(say('wantedNow', { n: told })); }

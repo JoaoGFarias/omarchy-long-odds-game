@@ -4,7 +4,7 @@ Crime and odds in a port city, seen from above, for [Omarchy](https://omarchy.or
 
 Ada Rusk drove an ambulance, until the night she was late. Now the payphones of Vantry ring for her.
 
-![Driving through Vantry](screenshot.png)
+![Closing Night: the police close behind on the way to the hall](screenshot.png)
 
 - Twelve jobs in three acts, with three endings. Take any car, drive, run, shoot, and lose the police.
 - Four factions with their own view of you: a dockers' union, an insurer, car thieves and a parish watch. What pleases one annoys its rival.

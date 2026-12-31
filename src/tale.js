@@ -23,7 +23,7 @@ function buildTale() {
   arrow = new THREE.Group(); const flat = (size, color, y) => { const m = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true })); m.scale.setScalar(size); m.renderOrder = 9 + y; arrow.add(m); }; flat(1.35, BG, 0); flat(1, PALETTE.yellow, 1); scene.add(arrow);
   const tube = new THREE.CylinderGeometry(1, 1, 1, 28, 1, true); for (let k = 0; k < 8; k++) { const m = new THREE.Mesh(tube, new THREE.MeshBasicMaterial({ color: PALETTE.yellow, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false })); m.visible = false; scene.add(m); beams.push(m); }
 }
-function openCard(name, who, text, then) { card = { age: 0, then }; put_('card-name', name); put_('card-who', who); put_('card-text', text); $('card').hidden = false; urge(sentences([name, who ? say('says', { who, text }) : text], LANG)); }
+function openCard(name, who, text, then) { card = { age: 0, then }; put_('card-name', name); put_('card-who', who); put_('card-text', text); $('card').hidden = false; $('herald').className = ''; urge(sentences([name, who ? say('says', { who, text }) : text], LANG)); }
 function closeCard() { const { then } = card; card = null; $('card').hidden = true; sound(700, 0.05, 'triangle', 500, 0.08); then?.(); }
 const clock_ = s => `${Math.floor(s / 60)}:${String(Math.ceil(s) % 60 === 0 && s % 60 ? 59 : Math.floor(s % 60)).padStart(2, '0')}`;
 // How many are still to go, where a step has several: knocks, patients, corners, people to bring down.
