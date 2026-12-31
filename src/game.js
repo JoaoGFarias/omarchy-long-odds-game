@@ -89,10 +89,10 @@ function burst(x, y, z, n, color, speed, life, size) { for (let k = 0; k < n && 
 function show_(e) {
   showTale(e); const v = near_(e), red = mix(PALETTE.red, '#a00000', 0.55);
   if (e.what === 'earn') { score = w.money; const d = document.createElement('div'); d.className = 'pay'; d.textContent = `+${e.much}`; const p = V3.set(e.x, 2, e.z).project(camera); d.style.left = `${(p.x + 1) * 50}%`; d.style.top = `${(1 - p.y) * 50}%`; document.body.append(d); setTimeout(() => d.remove(), 900); }
-  if (e.what === 'dead') { burst(e.x, 0.8, e.z, 14, red, 5, 0.6, 0.16); noise(0.12, 0.35 * v, 420); }
-  if (e.what === 'hit' || e.what === 'thump') { burst(e.x, 1, e.z, 5, red, 3, 0.4, 0.12); noise(0.07, 0.25 * v, 500); }
+  if (e.what === 'dead') { burst(e.x, 0.8, e.z, 14, red, 5, 0.6, 0.16); noise(0.12, 0.3 * v, 420); if (e.how === 'car') crySound(e, true); }
+  if (e.what === 'hit' || e.what === 'thump') { burst(e.x, 1, e.z, 5, red, 3, 0.4, 0.12); noise(0.07, 0.25 * v, 500); if (e.what === 'thump') crySound(e, false); }
   if (e.what === 'clang' || e.what === 'chip') { burst(e.x, 1, e.z, 4, new THREE.Color('#ffe9a8'), 5, 0.25, 0.08); sound(900, 0.04, 'square', 500, 0.05 * v); }
-  if (e.what === 'crash') { burst(e.x, 0.8, e.z, Math.min(16, e.hard), new THREE.Color('#ffd98a'), 6, 0.35, 0.1); noise(0.12 + e.hard * 0.01, Math.min(0.6, e.hard / 30) * v, 700); if (e.mine && !calm()) shake = Math.min(0.6, e.hard / 40); }
+  if (e.what === 'crash') { burst(e.x, 0.8, e.z, Math.min(16, e.hard), new THREE.Color('#ffd98a'), 6, 0.35, 0.1); crashSound(e); if (e.mine && !calm()) shake = Math.min(0.6, e.hard / 40); }
   if (e.what === 'shot') { noise(e.gun === 'scatter' ? 0.2 : 0.07, 0.3 * v, e.gun === 'scatter' ? 700 : 1600); }
   if (e.what === 'blast') { rings.push({ x: e.x, z: e.z, t: 0 }); burst(e.x, 1, e.z, 46, new THREE.Color('#ffb347'), 13, 0.7, 0.55); burst(e.x, 1.5, e.z, 26, new THREE.Color('#4a4038'), 6, 1.6, 0.9); noise(0.9, 0.9 * v, 240); if (!calm()) shake = 0.9 * v; }
   if (e.what === 'ouch') { pain = Math.min(1, pain + e.much / 25); if (e.much > 3) noise(0.09, 0.2, 260); }
@@ -114,7 +114,7 @@ function update(dt) {
 }
 
 function draw(dt) {
-  if (!w) return; const { me } = w, at = spotOf(w), fast = me.car ? speedOf(me.car) : 0; document.body.classList.toggle('playing', state === 'playing');
+  if (!w) return; hearStreet(state === 'playing' && !card); const { me } = w, at = spotOf(w), fast = me.car ? speedOf(me.car) : 0; document.body.classList.toggle('playing', state === 'playing');
   const goals = drawTale(dt), ease = (a, b, k) => THREE.MathUtils.damp(a, b, k, dt), lead = me.car ? 0.75 : 0;
   eye.x = ease(eye.x, at.x + (me.car?.vx ?? 0) * lead, 3.5); eye.z = ease(eye.z, at.z + (me.car?.vz ?? 0) * lead * 0.8, 3.5); eye.high = ease(eye.high, state === 'title' ? 78 : 34 + fast * 0.75, 1.6);
   camera.position.set(eye.x, eye.high, eye.z + eye.high * 0.2); camera.up.set(0, 1, 0); camera.lookAt(eye.x, 0, eye.z); sun.position.set(eye.x - 26, 70, eye.z + 20); sun.target.position.set(eye.x, 0, eye.z);

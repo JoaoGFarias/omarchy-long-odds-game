@@ -289,6 +289,7 @@ const buttonName = (button, pad) => button < 0 ? '—' : (pad && pad.mapping !==
 // east quay 东码头, docks 港区, market 市场, tower 塔楼, arcade 游戏厅, crusher 压车场, station 火车站, hall 教区礼堂, Kestrel 红隼, Pip 皮普, Marlow 马洛, Hobb 霍布, Dray 德雷.
 const WORDS = {
   en: {
+    optStreet: 'Street sounds', street_full: 'Full', street_quiet: 'Quiet', street_off: 'Off',
     title: 'The Long Odds', goal: 'Ada Rusk drove an ambulance, until the night she was late. Now the payphones of Vantry ring for her.', adult: 'For adults: violence and blood.',
     keysTitle: '{← →} walk or drive · {E} car or phone · {Space} shoot · {?} all controls', fresh: '{N} starts a new story', resume: 'Press {Space} to go on', cardKey: '{Space} to go on', kWalk: 'Walk, or drive and steer', kDoor: 'Get into a car or out of it, or pick up the phone', kShoot: 'Shoot on foot; handbrake in a car', kFire: 'Shoot from a car', kSwap: 'Next weapon', kMouse: 'Aim and shoot, on foot',
     says: '{who}: {text}', progress: 'Jobs done: {n} of {all}. {odds}', keySpace: 'Space', tipOut: '{E} to get out and answer', tipStop: 'Stop here', tooFast: 'Too fast to get out', noRoom: 'No room to get out', noCar: 'No car within reach',
@@ -312,6 +313,7 @@ const WORDS = {
     e_settle: 'SETTLED', t_settle: 'At the quay you put the car in the water, with your coat at the wheel. Those who bet on your death come to be paid, all of them at once, and by morning the Exchange has nothing left. You leave with no money and no name. The driver was never found.', e_house: 'THE HOUSE', t_house: 'The chair behind the phones is still warm. You sit down. The board needs a new name at the top, so you look out at the street until you see someone in a hurry. Then you pick up a phone and dial. "There is a saloon beside you with the key in it."', e_void: 'ALL BETS ARE OFF', t_void: 'You read the ledger into the radio, page after page, and when you come to your own name you read that too. Every faction in Vantry comes looking for you. The count of what you are worth runs down to nothing.', ines: 'A flat little car stops beside you and a door opens. "Get in," says Ines. "I am still angry. Get in."', noInes: 'You wait for a car that does not come, and then you start to walk.', wasLate: 'You were slow on the old call, even now. You still do not know if it could be done.', wasQuick: 'You made the old call in time. It could always have been done.',
   },
   pt: {
+    optStreet: 'Sons da rua', street_full: 'Completos', street_quiet: 'Baixos', street_off: 'Desligados',
     title: 'The Long Odds', goal: 'Ada Rusk dirigia uma ambulância, até a noite em que chegou tarde. Agora os orelhões de Vantry tocam para ela.', adult: 'Para adultos: violência e sangue.',
     keysTitle: '{← →} andar ou dirigir · {E} carro ou telefone · {Space} atirar · {?} todos os controles', fresh: '{N} começa uma nova história', resume: 'Pressione {Space} para continuar', cardKey: '{Space} para continuar', kWalk: 'Andar, ou dirigir e virar', kDoor: 'Entrar no carro ou sair dele, ou atender o telefone', kShoot: 'Atirar a pé; freio de mão no carro', kFire: 'Atirar de dentro do carro', kSwap: 'Próxima arma', kMouse: 'Mirar e atirar, a pé',
     says: '{who}: {text}', progress: 'Serviços feitos: {n} de {all}. {odds}', keySpace: 'Espaço', tipOut: '{E} para sair e atender', tipStop: 'Pare aqui', tooFast: 'Rápido demais para sair', noRoom: 'Sem espaço para sair', noCar: 'Nenhum carro por perto',
@@ -335,6 +337,7 @@ const WORDS = {
     e_settle: 'CONTAS ACERTADAS', t_settle: 'No cais, você joga o carro na água com seu casaco ao volante. Quem apostou na sua morte vem receber, todos de uma vez, e de manhã a Bolsa não tem mais nada. Você parte sem dinheiro e sem nome. A motorista nunca foi encontrada.', e_house: 'A BANCA', t_house: 'A cadeira atrás dos telefones ainda está quente. Você se senta. O quadro precisa de um nome novo no topo, então você olha para a rua até ver alguém com pressa. Aí pega um telefone e disca. "Tem um sedã ao seu lado com a chave dentro."', e_void: 'APOSTAS ANULADAS', t_void: 'Você lê o livro no rádio, página por página, e quando chega ao seu próprio nome lê também. Todas as facções de Vantry vêm atrás de você. A conta do que você vale desce até zero.', ines: 'Um carrinho baixo para ao seu lado e uma porta se abre. "Entra", diz Ines. "Ainda estou com raiva. Entra."', noInes: 'Você espera um carro que não vem, e então começa a andar.', wasLate: 'Mesmo desta vez, você chegou tarde à chamada antiga. Continua sem saber se dava.', wasQuick: 'Desta vez, você chegou a tempo à chamada antiga. Sempre tinha dado.',
   },
   es: {
+    optStreet: 'Sonidos de la calle', street_full: 'Completos', street_quiet: 'Bajos', street_off: 'Apagados',
     title: 'The Long Odds', goal: 'Ada Rusk conducía una ambulancia, hasta la noche en que llegó tarde. Ahora las cabinas de Vantry suenan para ella.', adult: 'Para adultos: violencia y sangre.',
     keysTitle: '{← →} andar o conducir · {E} coche o teléfono · {Space} disparar · {?} todos los controles', fresh: '{N} empieza una historia nueva', resume: 'Pulsa {Space} para seguir', cardKey: '{Space} para seguir', kWalk: 'Andar, o conducir y girar', kDoor: 'Subir al coche o bajar, o contestar el teléfono', kShoot: 'Disparar a pie; freno de mano en el coche', kFire: 'Disparar desde el coche', kSwap: 'Arma siguiente', kMouse: 'Apuntar y disparar, a pie',
     says: '{who}: {text}', progress: 'Trabajos hechos: {n} de {all}. {odds}', keySpace: 'Espacio', tipOut: '{E} para bajar y contestar', tipStop: 'Para aquí', tooFast: 'Demasiado rápido para bajar', noRoom: 'No hay sitio para bajar', noCar: 'No hay ningún coche cerca',
@@ -358,6 +361,7 @@ const WORDS = {
     e_settle: 'CUENTAS SALDADAS', t_settle: 'En el muelle echas el coche al agua, con tu abrigo al volante. Quienes apostaron por tu muerte vienen a cobrar, todos a la vez, y por la mañana a la Bolsa no le queda nada. Te vas sin dinero y sin nombre. Nunca encontraron a la conductora.', e_house: 'LA BANCA', t_house: 'La silla tras los teléfonos sigue caliente. Te sientas. La pizarra necesita un nombre nuevo arriba, así que miras a la calle hasta ver a alguien con prisa. Entonces coges un teléfono y marcas. "Hay una berlina a tu lado con la llave puesta."', e_void: 'APUESTAS ANULADAS', t_void: 'Lees el libro por la radio, página tras página, y cuando llegas a tu nombre lo lees también. Todas las facciones de Vantry salen a buscarte. La cuenta de lo que vales baja hasta cero.', ines: 'Un cochecito bajo para a tu lado y se abre una puerta. "Sube", dice Ines. "Sigo enfadada. Sube."', noInes: 'Esperas un coche que no llega, y luego echas a andar.', wasLate: 'Incluso esta vez has llegado tarde al viejo aviso. Sigues sin saber si se podía.', wasQuick: 'Esta vez has llegado a tiempo al viejo aviso. Siempre se pudo.',
   },
   fr: {
+    optStreet: 'Bruits de la rue', street_full: 'Complets', street_quiet: 'Discrets', street_off: 'Coupés',
     title: 'The Long Odds', goal: 'Ada Rusk conduisait une ambulance, jusqu’à la nuit où elle est arrivée trop tard. Maintenant, les cabines de Vantry sonnent pour elle.', adult: 'Pour adultes : violence et sang.',
     keysTitle: '{← →} marcher ou conduire · {E} voiture ou téléphone · {Space} tirer · {?} toutes les commandes', fresh: '{N} commence une nouvelle histoire', resume: 'Appuyez sur {Space} pour continuer', cardKey: '{Space} pour continuer', kWalk: 'Marcher, ou conduire et tourner', kDoor: 'Monter en voiture ou en descendre, ou décrocher', kShoot: 'Tirer à pied ; frein à main en voiture', kFire: 'Tirer depuis la voiture', kSwap: 'Arme suivante', kMouse: 'Viser et tirer, à pied',
     says: '{who} : {text}', progress: 'Contrats remplis : {n} sur {all}. {odds}', keySpace: 'Espace', tipOut: '{E} pour descendre et décrocher', tipStop: 'Arrêtez-vous ici', tooFast: 'Trop vite pour descendre', noRoom: 'Pas la place de descendre', noCar: 'Aucune voiture à portée',
@@ -381,6 +385,7 @@ const WORDS = {
     e_settle: 'TOUT EST RÉGLÉ', t_settle: 'Au quai, vous jetez la voiture à l’eau, votre manteau au volant. Ceux qui ont parié sur votre mort viennent toucher leur dû, tous à la fois, et au matin la Bourse n’a plus rien. Vous partez sans argent et sans nom. On n’a jamais retrouvé la conductrice.', e_house: 'LA BANQUE', t_house: 'La chaise derrière les téléphones est encore chaude. Vous vous asseyez. Il faut un nouveau nom en haut du tableau, alors vous regardez la rue jusqu’à voir quelqu’un de pressé. Puis vous décrochez et composez. « Il y a une berline à côté de vous, la clé sur le contact. »', e_void: 'LES PARIS SONT ANNULÉS', t_void: 'Vous lisez le registre à la radio, page après page, et quand vient votre propre nom, vous le lisez aussi. Toutes les factions de Vantry vous cherchent. Le compte de ce que vous valez descend jusqu’à zéro.', ines: 'Une petite voiture basse s’arrête et une portière s’ouvre. « Montez », dit Ines. « Je suis toujours fâchée. Montez. »', noInes: 'Vous attendez une voiture qui ne vient pas, puis vous vous mettez à marcher.', wasLate: 'Même cette fois, vous êtes arrivée trop tard. Vous ne savez toujours pas si c’était possible.', wasQuick: 'Cette fois, vous êtes arrivée à temps. Cela avait toujours été possible.',
   },
   de: {
+    optStreet: 'Straßenlärm', street_full: 'Voll', street_quiet: 'Leise', street_off: 'Aus',
     title: 'The Long Odds', goal: 'Ada Rusk fuhr einen Krankenwagen, bis zu der Nacht, in der sie zu spät kam. Jetzt klingeln die Münztelefone von Vantry für sie.', adult: 'Für Erwachsene: Gewalt und Blut.',
     keysTitle: '{← →} gehen oder fahren · {E} Auto oder Telefon · {Space} schießen · {?} alle Tasten', fresh: '{N} beginnt eine neue Geschichte', resume: 'Mit {Space} geht es weiter', cardKey: 'Weiter mit {Space}', kWalk: 'Gehen, oder fahren und lenken', kDoor: 'Ein- oder aussteigen, oder abheben', kShoot: 'Zu Fuß schießen; im Auto Handbremse', kFire: 'Aus dem Auto schießen', kSwap: 'Nächste Waffe', kMouse: 'Zielen und schießen, zu Fuß',
     says: '{who}: {text}', progress: 'Aufträge erledigt: {n} von {all}. {odds}', keySpace: 'Leertaste', tipOut: '{E} zum Aussteigen und Abheben', tipStop: 'Halte hier an', tooFast: 'Zu schnell zum Aussteigen', noRoom: 'Kein Platz zum Aussteigen', noCar: 'Kein Auto in Reichweite',
@@ -404,6 +409,7 @@ const WORDS = {
     e_settle: 'ABGERECHNET', t_settle: 'Am Kai fährst du den Wagen ins Wasser, dein Mantel sitzt am Steuer. Wer auf deinen Tod gewettet hat, will sein Geld, alle auf einmal, und am Morgen hat die Börse nichts mehr. Du gehst ohne Geld und ohne Namen. Die Fahrerin wurde nie gefunden.', e_house: 'DIE BANK', t_house: 'Der Stuhl hinter den Telefonen ist noch warm. Du setzt dich. Die Tafel braucht oben einen neuen Namen, also siehst du auf die Straße, bis jemand es eilig hat. Dann hebst du ab und wählst. „Neben dir steht eine Limousine, der Schlüssel steckt.“', e_void: 'NICHTS GEHT MEHR', t_void: 'Du liest das Buch im Radio vor, Seite für Seite, und als dein eigener Name kommt, liest du ihn auch. Alle Gruppen in Vantry suchen dich. Die Zahl, die du wert bist, läuft herunter bis auf null.', ines: 'Ein flacher kleiner Wagen hält, eine Tür geht auf. „Steig ein“, sagt Ines. „Ich bin noch wütend. Steig ein.“', noInes: 'Du wartest auf einen Wagen, der nicht kommt, und dann gehst du los.', wasLate: 'Auch diesmal kamst du beim alten Einsatz zu spät. Du weißt immer noch nicht, ob es zu schaffen war.', wasQuick: 'Diesmal hast du den alten Einsatz rechtzeitig geschafft. Es war immer zu schaffen.',
   },
   zh: {
+    optStreet: '街道声音', street_full: '完整', street_quiet: '轻声', street_off: '关',
     title: '冷门', goal: '艾达·拉斯克开过救护车，直到那一夜她去晚了。如今，万特里的公用电话只为她响。', adult: '成人内容：含暴力与血腥。',
     keysTitle: '{← →} 走路或开车 · {E} 上车或接电话 · {Space} 开枪 · {?} 全部操作', fresh: '按 {N} 开始新故事', resume: '按 {Space} 继续故事', cardKey: '按 {Space} 继续', kWalk: '走路，或开车转向', kDoor: '上车、下车，或接电话', kShoot: '步行时开枪；开车时拉手刹', kFire: '在车上开枪', kSwap: '换武器', kMouse: '步行时瞄准并开枪',
     says: '{who}：{text}', progress: '已完成任务：{n}/{all}。{odds}', keySpace: '空格', tipOut: '按 {E} 下车接电话', tipStop: '在这里停车', tooFast: '车速太快，下不了车', noRoom: '没有地方下车', noCar: '附近没有车',
@@ -1596,6 +1602,63 @@ function follow(w, s, map, dt) {
   if (step.crush && me.car) { const car = me.car; Object.assign(me, { car: null, x: at.x + 2.5, z: at.z }); car.gone = true; w.cars = w.cars.filter(c => c !== car); tell_(w, 'crushed', { x: car.x, z: car.z }); }
   nextStep(w, s, map);
 }
+// What the street sounds like: which engines are heard and how loudly, who cries out and in what voice, and how hard a
+// crash rings. No sound is made in here, only the numbers for it. Loudness goes from 0 to 1, side from -1 (left) to 1.
+// build.mjs puts this file into index.html without the word `export`.
+
+const VOICES = 6, EARSHOT = 48, FULL = 1.1;     // engines heard at once, metres, and all the others together at most
+// How low an engine turns, in hertz, and how rough it is, from 0 to 1.
+const ENGINES = {
+  runabout: { low: 58, rough: 0.35 }, saloon: { low: 50, rough: 0.3 }, taxi: { low: 47, rough: 0.5 }, racer: { low: 64, rough: 0.7 },
+  van: { low: 41, rough: 0.55 }, ambulance: { low: 43, rough: 0.45 }, lorry: { low: 31, rough: 0.85 }, police: { low: 54, rough: 0.5 },
+};
+const GEARS = 4, between = (v, a, b) => Math.max(a, Math.min(b, v));
+const newEars = () => ({ engines: new Map(), throats: new WeakMap(), met: 0, busy: {} });
+// Everyone met gets a number of their own between 0 and 1, far from those of the last few, so no two near each other sound the same.
+const own = ears => (++ears.met * 0.618034) % 1;
+
+const nearness = (it, at) => between(1 - Math.hypot(it.x - at.x, it.z - at.z) / EARSHOT, 0, 1) ** 2;
+const sideOf = (it, at) => between((it.x - at.x) / 30, -0.8, 0.8);
+// How fast an engine turns, from 0 to 1: it climbs through each gear and drops back at the next.
+function revs(car) {
+  const v = between(Math.abs(ahead(car)) / CARS[car.kind].top, 0, 1) * GEARS, gear = Math.min(GEARS - 1, Math.floor(v));
+  return gear ? 0.45 + 0.55 * (v - gear) : v;
+}
+// The engines that run, told how long ago it asked last. Returns the ones to be heard, nearest and hardest at work first:
+// { car, volume, pitch, tone, side }. How hard one works shows in how much faster it got, not in what its driver wanted.
+function engines(ears, running, mine, at, dt) {
+  const rank = e => e.car === mine ? 9 : e.volume;
+  for (const car of ears.engines.keys()) if (!running.includes(car)) ears.engines.delete(car);
+  const heard = running.map(car => {
+    if (!ears.engines.has(car)) ears.engines.set(car, { own: own(ears), pace: speedOf(car), work: 0 });
+    const e = ears.engines.get(car), k = CARS[car.kind], pace = speedOf(car), rev = revs(car), { low, rough } = ENGINES[car.kind];
+    // Stryker disable next-line EqualityOperator: when both are the same there is nothing to catch up with
+    const now = between((pace - e.pace) / dt / k.push, 0, 1); e.pace = pace; e.work += (now - e.work) * (1 - Math.exp(-dt * (now > e.work ? 9 : 3)));
+    return { car, volume: car.wreck ? 0 : (0.16 + 0.24 * pace / k.top + 0.6 * e.work) * (car === mine ? 1 : nearness(car, at)), pitch: low * (0.92 + 0.16 * e.own) * (1 + 1.5 * rev), tone: 160 + 420 * rev + (500 + 700 * rough) * e.work, side: car === mine ? 0 : sideOf(car, at) };
+  // Stryker disable next-line EqualityOperator: right at the limit nobody hears it either way
+  }).filter(e => e.volume > 0.004).sort((a, b) => rank(b) - rank(a)).slice(0, VOICES);
+  // A street full of cars is no louder than a few of them.
+  const others = heard.filter(e => e.car !== mine), sum = others.reduce((s, e) => s + e.volume, 0), share = Math.min(1, FULL / sum); for (const e of others) e.volume *= share;
+  return heard;
+}
+// The same kind of noise again and again gets quieter, and has its full strength back after a second or so.
+function room(ears, what, now) {
+  const b = ears.busy[what] ??= { load: 0, at: now }; b.load *= Math.exp((b.at - now) / 0.6); b.at = now;
+  const left = 1 / (1 + b.load); b.load += 1; return left;
+}
+// How a crash rings: the heavier the car, the deeper; the harder, the longer, and with glass from a hard one on.
+function crashOf(hard, car) {
+  const heavy = CARS[car?.kind]?.heavy ?? 1.3, force = between((hard - 3) / 22, 0.08, 1);
+  return { volume: 0.12 + 0.38 * force, long: 0.12 + 0.4 * force, deep: 150 / heavy ** 0.4, ring: 620 / heavy ** 0.5, glass: hard > 11 ? between((hard - 11) / 16, 0.15, 1) : 0 };
+}
+// How someone cries out who is run over. fatal: a longer cry that falls; otherwise a short one.
+function cryOf(ears, person, fatal) {
+  if (!ears.throats.has(person)) ears.throats.set(person, own(ears));
+  const t = ears.throats.get(person), old = person.look === 3;
+  return { pitch: (105 + 145 * t) * (old ? 0.9 : 1), mouth: 0.88 + 0.28 * t, long: fatal ? 0.42 + 0.25 * t : 0.16 + 0.08 * t, fall: fatal ? 0.55 : 0.8, shake: old ? 0.06 : 0.02, volume: fatal ? 0.3 : 0.22 };
+}
+// Whoever or whatever of these is closest to a spot, no more than so many metres away.
+const closest = (list, at, reach) => list.reduce(([one, far], it) => { const d = Math.hypot(it.x - at.x, it.z - at.z); return d < far ? [it, d] : [one, far]; }, [null, reach])[0];
 
 // ---- Glow, music and slow motion -----------------------------------------------------------------
 let composer = null, slow = 0;
@@ -1643,6 +1706,43 @@ function fuse(group, keep = new Set()) {
   for (const c of gone) c.removeFromParent(); group.add(...made); return group;
 }
 const scrap = group => { scene.remove(group); group.traverse(o => { if (o.userData.fused) o.geometry.dispose(); }); };
+// ---- Street sounds: engines, crashes and voices, from the numbers in din.js ---------------------------------------
+const STREET = ['full', 'quiet', 'off']; let street = STREET.includes(saved.get('street', 'full')) ? saved.get('street', 'full') : 'full', ears = newEars(), motors = null, lastHeard = 0;
+const streetGain = () => _muted ? 0 : { full: 1, quiet: 0.4, off: 0 }[street];
+function gameOptions(add) { add(say('optStreet'), STREET.map(s => say(`street_${s}`)), STREET.indexOf(street), n => { street = STREET[n]; saved.set('street', street); }); }
+function voice() {
+  const a = _audio, one = a.createOscillator(), two = a.createOscillator(), chug = a.createOscillator(), depth = a.createGain(), body = a.createGain(), low = a.createGain(), filter = a.createBiquadFilter(), gain = a.createGain(), pan = a.createStereoPanner();
+  one.type = 'sawtooth'; two.type = 'square'; chug.type = 'sine'; low.gain.value = 0.6; body.gain.value = 0.7; depth.gain.value = 0.2; filter.type = 'lowpass'; filter.Q.value = 0.8; gain.gain.value = 0;
+  one.connect(body); two.connect(low).connect(body); chug.connect(depth).connect(body.gain); body.connect(filter).connect(gain).connect(pan).connect(motors.bus); for (const o of [one, two, chug]) o.start();
+  return { car: null, free: 0, set(e, now, quick) { const to = (p, v, s = 0.06) => quick ? p.setValueAtTime(v, now) : p.setTargetAtTime(v, now, s); to(one.frequency, e.pitch); to(two.frequency, e.pitch / 2); to(chug.frequency, e.pitch / 4); depth.gain.value = 0.12 + 0.3 * ENGINES[e.car.kind].rough; to(filter.frequency, e.tone); to(pan.pan, e.side); gain.gain.setTargetAtTime(e.volume, now, 0.08); }, hush(now) { gain.gain.setTargetAtTime(0, now, 0.08); } };
+}
+// Twenty times a second: which cars are heard now, and how.
+function hearStreet(on) {
+  if (_audio?.state !== 'running') return; const now = _audio.currentTime, dt = now - lastHeard; if (dt < 0.05) return; lastHeard = now;
+  if (!motors) { motors = { bus: _audio.createGain(), voices: [], loud: 0 }; motors.bus.gain.value = 0; motors.bus.connect(speakers()); motors.voices = Array.from({ length: VOICES }, voice); }
+  const loud = on ? streetGain() * 0.17 : 0; if (loud !== motors.loud) { motors.loud = loud; motors.bus.gain.setTargetAtTime(loud, now, 0.12); }
+  if (!on) return; const { me } = w, running = [...new Set([...w.drivers.map(d => d.car), ...w.police.filter(c => !c.out).map(c => c.car), ...(me.car ? [me.car] : [])])], heard = engines(ears, running, me.car, spotOf(w), Math.min(dt, 0.2));
+  for (const v of motors.voices) if (v.car && !heard.some(e => e.car === v.car)) { v.car = null; v.free = now + 0.3; v.hush(now); }
+  for (const e of heard) { let v = motors.voices.find(q => q.car === e.car); const fresh = !v; v ??= motors.voices.find(q => !q.car && q.free <= now); if (v) { v.car = e.car; v.set(e, now, fresh); } }
+}
+// One sound that rises at once and dies away, from the side where it happened.
+function strike(volume, long, side, make) { const t = _audio.currentTime, gain = _audio.createGain(), pan = _audio.createStereoPanner(); gain.gain.setValueAtTime(0.0001, t); gain.gain.linearRampToValueAtTime(volume, t + 0.004); gain.gain.exponentialRampToValueAtTime(0.0001, t + long); pan.pan.value = side; gain.connect(pan).connect(speakers()); make(t, gain, t + long); }
+const canHear = () => !_muted && street !== 'off' && _audio?.state === 'running';
+function crashSound(e) {
+  const near = nearness(e, spotOf(w)) * streetGain(), left = near > 0.01 && canHear() ? room(ears, 'crash', w.time) : 0; if (!left) return; const c = crashOf(e.hard, closest(w.cars, e, 6)), side = sideOf(e, spotOf(w)), v = c.volume * near * left;
+  noise(c.long, v * 0.9, 380 + 900 * c.volume); strike(v, c.long * 0.8, side, (t, out, end) => { const o = _audio.createOscillator(); o.frequency.setValueAtTime(c.deep, t); o.frequency.exponentialRampToValueAtTime(c.deep * 0.4, end); o.connect(out); o.start(t); o.stop(end); });
+  strike(v * 0.28, c.long, side, (t, out, end) => { for (const k of [1, 1.47, 2.09, 2.83]) { const o = _audio.createOscillator(); o.type = 'triangle'; o.frequency.value = c.ring * k * (0.96 + Math.random() * 0.08); o.connect(out); o.start(t); o.stop(end); } });
+  if (c.glass) for (let i = 0; i < 5; i++) setTimeout(() => sound(2300 + Math.random() * 2600, 0.05 + Math.random() * 0.06, 'triangle', 2000 + Math.random() * 1500, 0.045 * c.glass * near * left), 40 + i * 28 + Math.random() * 30);
+}
+// A voice: a buzz through two narrow bands, as a throat and a mouth make it, open at first and closing.
+function crySound(e, fatal) {
+  const near = nearness(e, spotOf(w)) * streetGain(), who = closest(w.people, e, 3), left = who && near > 0.01 && canHear() ? room(ears, 'cry', w.time) : 0; if (!left) return; const c = cryOf(ears, who, fatal);
+  strike(c.volume * near * left, c.long * 1.25, sideOf(e, spotOf(w)), (t, out, end) => {
+    const o = _audio.createOscillator(), wave = _audio.createOscillator(), depth = _audio.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(c.pitch * 1.05, t); o.frequency.linearRampToValueAtTime(c.pitch * 1.35, t + c.long * 0.18); o.frequency.exponentialRampToValueAtTime(c.pitch * c.fall, end); wave.frequency.value = 8; depth.gain.value = c.pitch * c.shake; wave.connect(depth).connect(o.frequency);
+    for (const [from, to, much] of [[760, 460, 1], [1250, 900, 0.6]]) { const f = _audio.createBiquadFilter(), g = _audio.createGain(); f.type = 'bandpass'; f.Q.value = 5; f.frequency.setValueAtTime(from * c.mouth, t); f.frequency.exponentialRampToValueAtTime(to * c.mouth, end); g.gain.value = much * 2.2; o.connect(f).connect(g).connect(out); }
+    for (const x of [o, wave]) { x.start(t); x.stop(end); }
+  });
+}
 // ---- Drawing, sound and input. What happens is decided in world.js; this shows it. ----------------
 const DARK = PALETTE.mode === 'dark', clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, k) => new THREE.Color(a).lerp(new THREE.Color(b), k), BG = PALETTE.background, FG = PALETTE.foreground;
 const C_ = { tar: mix(BG, FG, DARK ? 0.1 : 0.42), slab: mix(BG, FG, DARK ? 0.3 : 0.2), line: mix(BG, FG, DARK ? 0.75 : 0.02), grass: mix(PALETTE.green, BG, DARK ? 0.62 : 0.42), sea: mix(PALETTE.blue, BG, DARK ? 0.62 : 0.35), yard: mix(PALETTE.orange, BG, DARK ? 0.72 : 0.5) }, css = c => `#${c.getHexString()}`;
@@ -1734,10 +1834,10 @@ function burst(x, y, z, n, color, speed, life, size) { for (let k = 0; k < n && 
 function show_(e) {
   showTale(e); const v = near_(e), red = mix(PALETTE.red, '#a00000', 0.55);
   if (e.what === 'earn') { score = w.money; const d = document.createElement('div'); d.className = 'pay'; d.textContent = `+${e.much}`; const p = V3.set(e.x, 2, e.z).project(camera); d.style.left = `${(p.x + 1) * 50}%`; d.style.top = `${(1 - p.y) * 50}%`; document.body.append(d); setTimeout(() => d.remove(), 900); }
-  if (e.what === 'dead') { burst(e.x, 0.8, e.z, 14, red, 5, 0.6, 0.16); noise(0.12, 0.35 * v, 420); }
-  if (e.what === 'hit' || e.what === 'thump') { burst(e.x, 1, e.z, 5, red, 3, 0.4, 0.12); noise(0.07, 0.25 * v, 500); }
+  if (e.what === 'dead') { burst(e.x, 0.8, e.z, 14, red, 5, 0.6, 0.16); noise(0.12, 0.3 * v, 420); if (e.how === 'car') crySound(e, true); }
+  if (e.what === 'hit' || e.what === 'thump') { burst(e.x, 1, e.z, 5, red, 3, 0.4, 0.12); noise(0.07, 0.25 * v, 500); if (e.what === 'thump') crySound(e, false); }
   if (e.what === 'clang' || e.what === 'chip') { burst(e.x, 1, e.z, 4, new THREE.Color('#ffe9a8'), 5, 0.25, 0.08); sound(900, 0.04, 'square', 500, 0.05 * v); }
-  if (e.what === 'crash') { burst(e.x, 0.8, e.z, Math.min(16, e.hard), new THREE.Color('#ffd98a'), 6, 0.35, 0.1); noise(0.12 + e.hard * 0.01, Math.min(0.6, e.hard / 30) * v, 700); if (e.mine && !calm()) shake = Math.min(0.6, e.hard / 40); }
+  if (e.what === 'crash') { burst(e.x, 0.8, e.z, Math.min(16, e.hard), new THREE.Color('#ffd98a'), 6, 0.35, 0.1); crashSound(e); if (e.mine && !calm()) shake = Math.min(0.6, e.hard / 40); }
   if (e.what === 'shot') { noise(e.gun === 'scatter' ? 0.2 : 0.07, 0.3 * v, e.gun === 'scatter' ? 700 : 1600); }
   if (e.what === 'blast') { rings.push({ x: e.x, z: e.z, t: 0 }); burst(e.x, 1, e.z, 46, new THREE.Color('#ffb347'), 13, 0.7, 0.55); burst(e.x, 1.5, e.z, 26, new THREE.Color('#4a4038'), 6, 1.6, 0.9); noise(0.9, 0.9 * v, 240); if (!calm()) shake = 0.9 * v; }
   if (e.what === 'ouch') { pain = Math.min(1, pain + e.much / 25); if (e.much > 3) noise(0.09, 0.2, 260); }
@@ -1759,7 +1859,7 @@ function update(dt) {
 }
 
 function draw(dt) {
-  if (!w) return; const { me } = w, at = spotOf(w), fast = me.car ? speedOf(me.car) : 0; document.body.classList.toggle('playing', state === 'playing');
+  if (!w) return; hearStreet(state === 'playing' && !card); const { me } = w, at = spotOf(w), fast = me.car ? speedOf(me.car) : 0; document.body.classList.toggle('playing', state === 'playing');
   const goals = drawTale(dt), ease = (a, b, k) => THREE.MathUtils.damp(a, b, k, dt), lead = me.car ? 0.75 : 0;
   eye.x = ease(eye.x, at.x + (me.car?.vx ?? 0) * lead, 3.5); eye.z = ease(eye.z, at.z + (me.car?.vz ?? 0) * lead * 0.8, 3.5); eye.high = ease(eye.high, state === 'title' ? 78 : 34 + fast * 0.75, 1.6);
   camera.position.set(eye.x, eye.high, eye.z + eye.high * 0.2); camera.up.set(0, 1, 0); camera.lookAt(eye.x, 0, eye.z); sun.position.set(eye.x - 26, 70, eye.z + 20); sun.target.position.set(eye.x, 0, eye.z);

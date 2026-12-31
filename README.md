@@ -12,6 +12,7 @@ Ada Rusk drove an ambulance, until the night she was late. Now the payphones of 
 - Repainting a car makes the police forget it. Friends come along when a job goes wrong too often.
 - A job that went wrong twice in a row gets a little easier, and its card says so. You can give a job up, or walk home if you are stuck.
 - The story is saved after every job.
+- Every car has its own engine, louder the harder it pulls and the nearer it is, and everyone has their own voice. The options make the street quiet or silence it.
 
 ## Install
 
