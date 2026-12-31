@@ -144,3 +144,34 @@ test('the last night: police everywhere, a vest, and three phones to choose from
   }
 });
 test('heat asked for by a step never cools what is there already', () => { const { w, s } = quiet(5); T.startJob(w, s, map); w.truce = false; assert.ok(STEPS[2] <= 40); manage(w, s); assert.equal(w.heat, 40); });
+test('a job gets easier after two failures in a row, and once more after three', () => {
+  same([0, 1, 2, 3, 4, 50].map(tries => T.easing({ tries })), [0, 0, 1, 2, 2, 2]);
+  const at = (done, tries) => { const { w, s } = quiet(done); s.tries = tries; T.startJob(w, s, map); return { w, s }; };
+  const clocks = tries => { const { w, s } = at(1, tries); manage(w, s); return s.job.left; }; same([0, 1, 2, 3, 9].map(clocks), [130, 130, 156, 182, 182], 'a clock runs longer');
+  same([1, 2, 3].map(tries => at(2, tries).s.job.left), [110, 132, 154]);
+  same([1, 2, 3].map(tries => at(10, tries).s.job.cast.length), [7, 6, 4], 'fewer people wait');
+  same([1, 2, 3].map(tries => at(11, tries).w.heat), [120, 96, 72], 'fewer police come'); same([1, 2, 3].map(tries => { const { w, s } = at(11, tries); w.heat = 0; manage(w, s); return w.heat; }), [170, 136, 102]);
+});
+test('an easier fight for a street is as long as the first, with fewer who come', () => {
+  same([1, 2, 3].map(tries => { const { w, s } = quiet(5); s.tries = tries; T.startJob(w, s, map); same(s.job.left, 50); go(w, map.market); wait(w, s, 24); const half = s.job.cast.length; wait(w, s, 25); return [half, s.job.cast.length]; }), [[4, 8], [3, 6], [2, 5]]);
+});
+test('easier to follow: more time to step back, and further to fall behind', () => {
+  const start = tries => { const { w, s } = quiet(7); s.tries = tries; T.startJob(w, s, map); manage(w, s); const man = s.job.cast[0]; go(w, man, 20); wait(w, s, 1, 0.1); return { w, s, man }; };
+  same([1, 2, 3].map(tries => { const { w, s, man } = start(tries); s.job.near = 0; go(w, man, 5); let n = 0; while (s.job) { T.follow(w, s, map, 0.1); n++; } return n; }), [13, 15, 17]);
+  same([1, 2, 3].map(tries => [54, 56, 65, 67, 76, 78].filter(d => { const { w, s, man } = start(tries); go(w, man, d); T.follow(w, s, map, 0.1); return s.job; }).length), [1, 3, 5]);
+});
+test('the race and the old call keep their clocks, however often they went wrong', () => {
+  for (const [done, secs] of [[6, 70], [9, 75]]) { const { w, s } = quiet(done); s.tries = 3; T.startJob(w, s, map); manage(w, s); assert.equal(s.job.left, secs); }
+});
+test('giving up is a failure like any other, and the next job starts as hard as ever', () => {
+  const { w, s } = quiet(1); s.tries = 2; T.startJob(w, s, map); manage(w, s); const { car } = s.job, me = { ...w.me }; told(w); T.fail(w, s, 'quit');
+  same([w.events, s.job, s.tries, s.respect.local, car.kept, { ...w.me }], [[{ what: 'failed', id: 'hands', why: 'quit' }], null, 3, -5, false, me]);
+  T.startJob(w, s, map); while (s.job) manage(w, s); same([s.tries, T.easing(s)], [0, 0]);
+});
+test('walking home frees whoever is stuck, and costs only the car', () => {
+  const { w, s } = quiet(3), car = newCar('taxi', 200, 200, 0), wreck = (dx, kind = true) => Object.assign(newCar('van', map.phone1.x + dx, map.phone1.z, 0), { wreck: kind }), cars = [car, wreck(6.9), wreck(7.1), wreck(3, false)];
+  Object.assign(w.me, { car, x: 200, z: 200, hp: 40, armour: 5, gun: 'pistol' }); Object.assign(w, { cars, heat: 50, money: 70, odds: 4 }); const me = { ...w.me };
+  assert.equal(T.walkHome(w, s, map), true); same({ ...w.me }, { ...me, car: null, x: map.phone1.x, z: map.phone1.z }); same([w.cars, w.heat, w.money, w.odds, told(w)], [[car, cars[2], cars[3]], 50, 70, 4, ['home']]);
+  const still = (w, s) => { const { x } = w.me; same([T.walkHome(w, s, map), w.me.x, w.events], [false, x, []]); };
+  w.me.x = 9; w.me.down = 1; still(w, s); w.me.down = 0; T.startJob(w, s, map); told(w); still(w, s);
+});

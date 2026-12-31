@@ -37,6 +37,10 @@ export function places(city) {
   return all;
 }
 export const newStory = () => ({ done: [], respect: { local: 0, halcyon: 0, magpies: 0, vigil: 0 }, job: null, end: null, tries: 0 });
+// After two failures in a row a job gets easier, and after three once more: a fifth more time, a fifth fewer people and police
+// each time. How many tries went wrong is kept in s.tries, and only the next job can be tried, so it is always about that one.
+export const easing = s => Math.min(2, Math.max(0, s.tries - 1));
+const more = (s, much) => much * (5 + easing(s)) / 5, fewer = (s, many) => Math.round(many * (5 - easing(s)) / 5);
 export const nextJob = s => JOBS.find(j => !s.done.includes(j.id)) ?? null;
 // Whose phone rings for a job: a faction's own, or for some jobs whoever respects you most.
 export const giver = (s, job) => job.by === 'any' || job.by === 'best' ? FACTIONS.reduce((a, b) => s.respect[b] > s.respect[a] ? b : a) : job.by;
@@ -60,12 +64,12 @@ function nextStep(w, s, map) {
   job.step++;
   const step = stepOf(s);
   if (!step) { finish(w, s, all); return; }
-  Object.assign(job, { left: step.secs ?? step.par ?? null, got: 0, seen: [], near: -7, there: false, from: w.tally.people });
+  Object.assign(job, { left: step.secs ? step.do === 'hold' || step.soft ? step.secs : more(s, step.secs) : step.par ?? null, got: 0, seen: [], near: -7, there: false, from: w.tally.people });
   w.truce = ['fight', 'hold', 'choose'].includes(step.do); if (w.truce) w.heat = 0;
-  if (step.heat) { w.heat = Math.max(w.heat, step.heat); if (step.vest) w.me.hp = w.me.armour = 100; }
+  if (step.heat) { w.heat = Math.max(w.heat, fewer(s, step.heat)); if (step.vest) w.me.hp = w.me.armour = 100; }
   if (step.do === 'take') { const at = beside(w.city, map[step.at]); job.car = Object.assign(newCar(step.kind, at.x, at.z, 0), { kept: true }); w.cars = w.cars.filter(c => c === w.me.car || !near(c, at, 7)); w.cars.push(job.car); }
   if ((step.do === 'fight' || step.do === 'hold') && !w.me.gun) { w.me.gun = 'pistol'; w.me.ammo.pistol = 60; tell_(w, 'crate', { kind: 'pistol' }); }      // someone left it by the phone
-  if (step.do === 'fight') { job.cast = band(w, map[step.at], step.n, 9); if (step.friends) job.pals = pals(w, Math.max(1, Math.floor(s.respect[job.by] / 20)) + Math.min(4, s.tries)); }
+  if (step.do === 'fight') { job.cast = band(w, map[step.at], fewer(s, step.n), 9); if (step.friends) job.pals = pals(w, Math.max(1, Math.floor(s.respect[job.by] / 20)) + Math.min(4, s.tries)); }
   if (step.do === 'trail') { const at = map[step.from]; const p = Object.assign(newPerson(at.x, at.z, 1), { kept: true, to: map[step.to], state: 'errand' }); w.people.push(p); job.cast = [p]; }
   tell_(w, 'step', { id: job.id, n: job.step });
 }
@@ -93,6 +97,12 @@ export function fail(w, s, why) {
   if (FACTIONS.includes(job.by)) respectOf(s, job.by, -5);
   release(job); w.truce = false; s.job = null; s.tries++;
   tell_(w, 'failed', { id: job.id, why });
+}
+// A way out for someone stuck, between two jobs: on foot by the first phone. The car stays behind, and nothing else changes.
+export function walkHome(w, s, map) {
+  const { x, z } = map.phone1; if (s.job || w.me.down) return false;
+  w.cars = w.cars.filter(c => !(c.wreck && near(c, map.phone1, 7)));                    // no wreck in the way there
+  Object.assign(w.me, { x, z, car: null }); tell_(w, 'home'); return true;
 }
 const release = job => { for (const p of [...job.cast, ...job.pals]) { p.kept = p.foe = p.friend = false; if (p.state !== 'dead') p.state = 'walk'; } if (job.car) job.car.kept = false; };
 
@@ -134,15 +144,15 @@ export function follow(w, s, map, dt) {
   if (step.do === 'hold') {
     if (!job.there) return;
     if (!near(at, map[step.at], 26)) { job.seen.push(0); if (job.seen.length * dt > 6) return fail(w, s, 'left'); } else job.seen = [];
-    const due = Math.floor((1 - job.left / step.secs) * step.n * 1.2); while (job.got < Math.min(step.n, due)) { job.got++; const from = map[step.at]; job.cast.push(...band(w, { x: from.x + (job.got % 2 ? 22 : -22), z: from.z }, 1, 4)); }
+    const n = fewer(s, step.n), due = Math.floor((1 - job.left / step.secs) * n * 1.2); while (job.got < Math.min(n, due)) { job.got++; const from = map[step.at]; job.cast.push(...band(w, { x: from.x + (job.got % 2 ? 22 : -22), z: from.z }, 1, 4)); }
     ok = late;
   }
   if (step.do === 'trail') {
     const [p] = job.cast, d = Math.hypot(p.x - at.x, p.z - at.z);
     if (p.state === 'dead') return fail(w, s, 'lost');
     job.near = d < 7 || job.near < 0 ? job.near + dt : 0;                  // a few seconds to step back first
-    if (job.near > 1.2) { fail(w, s, 'seen'); scare(p, at.x, at.z, 9); return; }
-    if (d > 55) return fail(w, s, 'lost');
+    if (job.near > more(s, 1.2)) { fail(w, s, 'seen'); scare(p, at.x, at.z, 9); return; }
+    if (d > more(s, 55)) return fail(w, s, 'lost');
     ok = near(p, p.to, 9);
   }
   if (step.do === 'choose') { const k = step.at.findIndex(p => !me.car && near(me, map[p], 3)); if (k >= 0) { s.end = step.ends[k]; ok = true; } }

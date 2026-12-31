@@ -10,6 +10,7 @@ Ada Rusk drove an ambulance, until the night she was late. Now the payphones of 
 - Four factions with their own view of you: a dockers' union, an insurer, car thieves and a parish watch. What pleases one annoys its rival.
 - The odds against you are your score multiplier. They go up with every job done, and further with every faction that can't stand you.
 - Repainting a car makes the police forget it. Friends come along when a job goes wrong too often.
+- A job that went wrong twice in a row gets a little easier, and its card says so. You can give a job up, or walk home if you are stuck.
 - The story is saved after every job.
 
 ## Install
@@ -31,6 +32,7 @@ It then appears in Game Vibes as **The Long Odds**. To remove it: `omarchy games
 | C | Next weapon |
 | Mouse | Aim and shoot, on foot |
 | I | Read out where things stand |
+| G | When paused: give up the job, or walk home between jobs. Press it twice |
 | N | New story, on the title |
 | O | Options, when paused or on the title |
 | Esc or P | Pause, resume, or go back to the list |

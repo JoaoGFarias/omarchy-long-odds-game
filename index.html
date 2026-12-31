@@ -32,7 +32,7 @@
   #todo { position: fixed; left: 20px; top: 66px; max-width: min(420px, calc(100vw - 270px)); padding: 9px 15px; border-radius: 10px; font-size: 18px; line-height: 1.35; background: color-mix(in srgb, var(--background) 90%, transparent); border-left: 5px solid var(--yellow); pointer-events: none; } #todo b { display: flex; gap: 16px; align-items: baseline; font-size: 26px; } #todo b span:empty { display: none; } #todo-left { font-size: 18px; } #todo-time.late { color: var(--red-text); } #todo { outline: 2px solid transparent; transition: outline-color .3s; } #todo.new { outline-color: var(--yellow); }
   #pain { position: fixed; inset: 0; opacity: 0; pointer-events: none; visibility: hidden; box-shadow: inset 0 0 110px 26px var(--red); } .playing #pain { visibility: visible; }
   #radio { position: fixed; left: 50%; bottom: 66px; transform: translateX(-50%); width: max-content; max-width: min(760px, 88vw); padding: 7px 18px; border-radius: 8px; font-size: 18px; font-style: italic; text-align: center; background: color-mix(in srgb, var(--background) 92%, transparent); pointer-events: none; } #radio:empty { display: none; }
-  #card { position: fixed; z-index: 1; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(620px, 88vw); max-height: 88vh; overflow: auto; box-sizing: border-box; padding: 24px 32px; border-radius: 14px; background: color-mix(in srgb, var(--background) 96%, transparent); border: 2px solid var(--yellow); font-size: 20px; line-height: 1.5; } #card h2 { margin: 0; font-size: 30px; color: var(--bright); } #card p { margin: 10px 0 0; } #card-who { font-weight: 700; } #card-who:empty { display: none; } #card .dim { font-size: 16px; }
+  #card { position: fixed; z-index: 1; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(620px, 88vw); max-height: 88vh; overflow: auto; box-sizing: border-box; padding: 24px 32px; border-radius: 14px; background: color-mix(in srgb, var(--background) 96%, transparent); border: 2px solid var(--yellow); font-size: 20px; line-height: 1.5; } #card h2 { margin: 0; font-size: 30px; color: var(--bright); } #card p { margin: 10px 0 0; } #card-who { font-weight: 700; } #card-who:empty, #card-note:empty { display: none; } #card .dim { font-size: 16px; }
   @media (max-height: 640px) { #card { font-size: 15px; padding: 12px 20px; } #card h2 { font-size: 20px; } #todo { font-size: 14px; } #todo b { font-size: 18px; } #todo-left { font-size: 14px; } }
   @media (max-height: 420px) { #hud { inset: 6px 10px auto 10px; font-size: 13px; gap: 6px; } #hud > span, #tip, #gun { padding: 3px 8px; } #stars b { width: 9px; height: 9px; margin-right: 3px; } #panel { inset: auto 10px 6px 10px; font-size: 13px; } .bar { width: 110px; height: 14px; } #map { width: 104px; height: 104px; top: 38px; right: 10px; } #todo { left: 10px; top: 38px; max-width: calc(100vw - 160px); padding: 5px 10px; font-size: 13px; } #herald { top: 104px; font-size: 16px; padding: 5px 14px; } #radio { bottom: 38px; font-size: 13px; padding: 4px 12px; } #card { font-size: 13.5px; line-height: 1.4; padding: 8px 16px; width: min(560px, 94vw); } #card h2 { font-size: 17px; } #card p { margin-top: 5px; } #card .dim { font-size: 13px; } .pay { font-size: 16px; } }
   #over-detail { white-space: pre-line; max-width: 720px; line-height: 1.5; margin: 0 auto; }
@@ -52,7 +52,7 @@
 <div id="herald" aria-hidden="true"></div>
 <div id="todo"><span id="todo-text"></span><b><span id="todo-time"></span><span id="todo-left"></span></b></div>
 <div id="radio" aria-hidden="true"></div>
-<div id="card" hidden><h2 id="card-name"></h2><p id="card-who"></p><p id="card-text"></p><p class="dim" data-say="cardKey"></p></div>
+<div id="card" hidden><h2 id="card-name"></h2><p id="card-who"></p><p id="card-text"></p><p id="card-note" class="key"></p><p class="dim" data-say="cardKey"></p></div>
 <div id="panel"><span id="tip"></span><span id="gun"></span><span class="bar"><i id="hp"></i><i id="vest"></i></span></div><canvas id="map" width="180" height="180" aria-hidden="true"></canvas>
 
 <div id="title" class="screen show"><div>
@@ -71,6 +71,7 @@
   <h1 data-say="paused"></h1>
   <p id="standing"></p>
   <p><button id="go-on" class="plain" data-say="resumeKey"></button></p>
+  <p><button id="way-out" class="plain" hidden></button></p>
   <p><button id="to-options-too" class="plain" data-say="optionsKey"></button></p>
   <p class="leave"><button id="leave" class="plain" data-say="leave"></button></p>
 </div></div>
@@ -92,6 +93,7 @@
     <tr><td class="key">C</td><td data-say="kSwap"></td></tr>
     <tr><td class="key" data-say="mouse"></td><td data-say="kMouse"></td></tr>
     <tr><td class="key">Esc / P</td><td data-say="kPause"></td></tr>
+    <tr><td class="key">G</td><td data-say="kWayOut"></td></tr>
     <tr><td class="key">M</td><td data-say="kMute"></td></tr>
     <tr><td class="key">I</td><td data-say="kInfo"></td></tr>
     <tr><td class="key">O</td><td data-say="kOptions"></td></tr>
@@ -120,7 +122,7 @@ const KEY_REPEAT = true;                  // true: a held move key repeats, for 
 const ACTIONS = {
   left: ['ArrowLeft', 'a'], right: ['ArrowRight', 'd'], up: ['ArrowUp', 'w'], down: ['ArrowDown', 's'],
   action: ['Space'], door: ['e', 'Enter'], fire: ['x'], swap: ['c'], pause: ['Escape', 'p'], leave: ['q'], mute: ['m'], help: ['/', '?'], options: ['o'],
-  info: ['i'],
+  info: ['i'], quit: ['g'],
 };
 const PAD = { 1: 'Space', 2: 'x', 3: 'e', 4: 'i', 5: 'c', 6: 'ArrowDown', 7: 'ArrowUp', 8: '?' };      // what a gamepad's other buttons press
 
@@ -234,6 +236,7 @@ const WORDS = {
     title: 'The Long Odds', goal: 'Ada Rusk drove an ambulance, until the night she was late. Now the payphones of Vantry ring for her.', adult: 'For adults: violence and blood.',
     keysTitle: '{← →} walk or drive · {E} car or phone · {Space} shoot · {?} all controls', fresh: '{N} starts a new story', resume: 'Press {Space} to go on', cardKey: '{Space} to go on', kWalk: 'Walk, or drive and steer', kDoor: 'Get into a car or out of it, or pick up the phone', kShoot: 'Shoot on foot; handbrake in a car', kFire: 'Shoot from a car', kSwap: 'Next weapon', kMouse: 'Aim and shoot, on foot',
     says: '{who}: {text}', progress: 'Jobs done: {n} of {all}. {odds}', keySpace: 'Space', tipOut: '{E} to get out and answer', tipStop: 'Stop here', tooFast: 'Too fast to get out', noRoom: 'No room to get out', noCar: 'No car within reach',
+    giveUp: 'Give up this job {G}', giveUpSure: 'Press {G} again to give up: the job counts as failed', walkHome: 'Walk home {G}', walkHomeSure: 'Press {G} again: you will be on foot by the first phone', kWayOut: 'When paused: give up a job, or walk home', walked: 'You walked home.', shortened: 'The odds have shortened: this time it is a little easier.', f_quit: 'You gave it up.',
     dead: 'DEAD', held: 'ARRESTED', settled: 'The bets on you are settled.', odds: '{n} to 1', tipDoor: '{E} to get in', tipPhone: '{E} to answer', ringing: 'A phone is ringing. Follow the arrow.', stands: 'Health {hp}. Money {n}. Wanted {w} of 6. {todo}',
     pistol: 'Pistol', scatter: 'Scattergun', rattler: 'Rattler', bare: 'No weapon', health: 'Bandages', armour: 'Vest', runabout: 'Pip runabout', saloon: 'Marlow saloon', taxi: 'Vantry taxi', racer: 'Kestrel', van: 'Hobb van', ambulance: 'Ambulance', lorry: 'Dray lorry', police: 'Police car', wantedNow: 'Wanted: {n} of 6', sprayed: 'New coat. Nobody knows this car.', crushed: 'Crushed. There never was a car.', stops: { one: '1 to go', other: '{n} to go' }, respect: 'Respect: {list}',
     exchange: 'Unknown caller', nobody: 'A torn yellow slip', ada: 'Ada', local: 'The Local', halcyon: 'Halcyon Mutual', magpies: 'The Magpies', vigil: 'The Vigil',
@@ -256,6 +259,7 @@ const WORDS = {
     title: 'The Long Odds', goal: 'Ada Rusk dirigia uma ambulância, até a noite em que chegou tarde. Agora os orelhões de Vantry tocam para ela.', adult: 'Para adultos: violência e sangue.',
     keysTitle: '{← →} andar ou dirigir · {E} carro ou telefone · {Space} atirar · {?} todos os controles', fresh: '{N} começa uma nova história', resume: 'Pressione {Space} para continuar', cardKey: '{Space} para continuar', kWalk: 'Andar, ou dirigir e virar', kDoor: 'Entrar no carro ou sair dele, ou atender o telefone', kShoot: 'Atirar a pé; freio de mão no carro', kFire: 'Atirar de dentro do carro', kSwap: 'Próxima arma', kMouse: 'Mirar e atirar, a pé',
     says: '{who}: {text}', progress: 'Serviços feitos: {n} de {all}. {odds}', keySpace: 'Espaço', tipOut: '{E} para sair e atender', tipStop: 'Pare aqui', tooFast: 'Rápido demais para sair', noRoom: 'Sem espaço para sair', noCar: 'Nenhum carro por perto',
+    giveUp: 'Desistir deste serviço {G}', giveUpSure: 'Pressione {G} de novo para desistir: conta como fracasso', walkHome: 'Voltar para casa a pé {G}', walkHomeSure: 'Pressione {G} de novo: você estará a pé, junto ao primeiro telefone', kWayOut: 'Na pausa: desistir do serviço ou voltar para casa a pé', walked: 'Você voltou para casa a pé.', shortened: 'A cotação caiu: desta vez é um pouco mais fácil.', f_quit: 'Você desistiu.',
     dead: 'MORTA', held: 'PRESA', settled: 'As apostas em você foram pagas.', odds: '{n} para 1', tipDoor: '{E} para entrar', tipPhone: '{E} para atender', ringing: 'Um telefone está tocando. Siga a seta.', stands: 'Saúde {hp}. Dinheiro {n}. Procurada {w} de 6. {todo}',
     pistol: 'Pistola', scatter: 'Espingarda', rattler: 'Matraca', bare: 'Sem arma', health: 'Curativos', armour: 'Colete', runabout: 'Compacto Pip', saloon: 'Sedã Marlow', taxi: 'Táxi de Vantry', racer: 'Kestrel', van: 'Furgão Hobb', ambulance: 'Ambulância', lorry: 'Caminhão Dray', police: 'Viatura', wantedNow: 'Procurada: {n} de 6', sprayed: 'Pintura nova. Ninguém conhece este carro.', crushed: 'Prensado. Esse carro nunca existiu.', stops: { one: 'Falta 1', other: 'Faltam {n}' }, respect: 'Respeito: {list}',
     exchange: 'Número desconhecido', nobody: 'Um papelzinho amarelo rasgado', ada: 'Ada', local: 'O Sindicato', halcyon: 'Halcyon Seguros', magpies: 'As Pegas', vigil: 'A Vigília',
@@ -278,6 +282,7 @@ const WORDS = {
     title: 'The Long Odds', goal: 'Ada Rusk conducía una ambulancia, hasta la noche en que llegó tarde. Ahora las cabinas de Vantry suenan para ella.', adult: 'Para adultos: violencia y sangre.',
     keysTitle: '{← →} andar o conducir · {E} coche o teléfono · {Space} disparar · {?} todos los controles', fresh: '{N} empieza una historia nueva', resume: 'Pulsa {Space} para seguir', cardKey: '{Space} para seguir', kWalk: 'Andar, o conducir y girar', kDoor: 'Subir al coche o bajar, o contestar el teléfono', kShoot: 'Disparar a pie; freno de mano en el coche', kFire: 'Disparar desde el coche', kSwap: 'Arma siguiente', kMouse: 'Apuntar y disparar, a pie',
     says: '{who}: {text}', progress: 'Trabajos hechos: {n} de {all}. {odds}', keySpace: 'Espacio', tipOut: '{E} para bajar y contestar', tipStop: 'Para aquí', tooFast: 'Demasiado rápido para bajar', noRoom: 'No hay sitio para bajar', noCar: 'No hay ningún coche cerca',
+    giveUp: 'Dejar este trabajo {G}', giveUpSure: 'Pulsa {G} otra vez para dejarlo: contará como fallido', walkHome: 'Volver a casa a pie {G}', walkHomeSure: 'Pulsa {G} otra vez: estarás a pie, junto al primer teléfono', kWayOut: 'En la pausa: dejar el trabajo o volver a casa a pie', walked: 'Has vuelto a casa a pie.', shortened: 'La cuota ha bajado: esta vez es un poco más fácil.', f_quit: 'Lo has dejado.',
     dead: 'MUERTA', held: 'DETENIDA', settled: 'Las apuestas sobre ti están pagadas.', odds: '{n} a 1', tipDoor: '{E} para subir', tipPhone: '{E} para contestar', ringing: 'Suena un teléfono. Sigue la flecha.', stands: 'Salud {hp}. Dinero {n}. Te buscan: {w} de 6. {todo}',
     pistol: 'Pistola', scatter: 'Escopeta', rattler: 'Carraca', bare: 'Sin arma', health: 'Vendas', armour: 'Chaleco', runabout: 'Utilitario Pip', saloon: 'Berlina Marlow', taxi: 'Taxi de Vantry', racer: 'Kestrel', van: 'Furgoneta Hobb', ambulance: 'Ambulancia', lorry: 'Camión Dray', police: 'Coche patrulla', wantedNow: 'Te buscan: {n} de 6', sprayed: 'Pintura nueva. Nadie conoce este coche.', crushed: 'Prensado. Ese coche nunca existió.', stops: { one: 'Falta 1', other: 'Faltan {n}' }, respect: 'Respeto: {list}',
     exchange: 'Número desconocido', nobody: 'Un papelito amarillo roto', ada: 'Ada', local: 'El Sindicato', halcyon: 'Seguros Halcyon', magpies: 'Las Urracas', vigil: 'La Vigilia',
@@ -300,6 +305,7 @@ const WORDS = {
     title: 'The Long Odds', goal: 'Ada Rusk conduisait une ambulance, jusqu’à la nuit où elle est arrivée trop tard. Maintenant, les cabines de Vantry sonnent pour elle.', adult: 'Pour adultes : violence et sang.',
     keysTitle: '{← →} marcher ou conduire · {E} voiture ou téléphone · {Space} tirer · {?} toutes les commandes', fresh: '{N} commence une nouvelle histoire', resume: 'Appuyez sur {Space} pour continuer', cardKey: '{Space} pour continuer', kWalk: 'Marcher, ou conduire et tourner', kDoor: 'Monter en voiture ou en descendre, ou décrocher', kShoot: 'Tirer à pied ; frein à main en voiture', kFire: 'Tirer depuis la voiture', kSwap: 'Arme suivante', kMouse: 'Viser et tirer, à pied',
     says: '{who} : {text}', progress: 'Contrats remplis : {n} sur {all}. {odds}', keySpace: 'Espace', tipOut: '{E} pour descendre et décrocher', tipStop: 'Arrêtez-vous ici', tooFast: 'Trop vite pour descendre', noRoom: 'Pas la place de descendre', noCar: 'Aucune voiture à portée',
+    giveUp: 'Abandonner ce contrat {G}', giveUpSure: 'Appuyez encore sur {G} pour abandonner : le contrat comptera comme raté', walkHome: 'Rentrer à pied {G}', walkHomeSure: 'Appuyez encore sur {G} : vous serez à pied, près du premier téléphone', kWayOut: 'En pause : abandonner le contrat, ou rentrer à pied', walked: 'Vous êtes rentrée à pied.', shortened: 'La cote a baissé : cette fois, c’est un peu plus facile.', f_quit: 'Vous avez abandonné.',
     dead: 'MORTE', held: 'ARRÊTÉE', settled: 'Les paris sur vous sont réglés.', odds: '{n} contre 1', tipDoor: '{E} pour monter', tipPhone: '{E} pour décrocher', ringing: 'Un téléphone sonne. Suivez la flèche.', stands: 'Santé {hp}. Argent {n}. Recherchée {w} sur 6. {todo}',
     pistol: 'Pistolet', scatter: 'Fusil de chasse', rattler: 'Crécelle', bare: 'Sans arme', health: 'Bandages', armour: 'Gilet', runabout: 'Citadine Pip', saloon: 'Berline Marlow', taxi: 'Taxi de Vantry', racer: 'Kestrel', van: 'Fourgon Hobb', ambulance: 'Ambulance', lorry: 'Camion Dray', police: 'Voiture de police', wantedNow: 'Recherchée : {n} sur 6', sprayed: 'Peinture neuve. Personne ne connaît cette voiture.', crushed: 'Broyée. Cette voiture n’a jamais existé.', stops: { one: 'Encore 1', other: 'Encore {n}' }, respect: 'Respect : {list}',
     exchange: 'Numéro inconnu', nobody: 'Un bout de papier jaune déchiré', ada: 'Ada', local: 'La Section', halcyon: 'Halcyon Mutuelle', magpies: 'Les Pies', vigil: 'Les Veilleurs',
@@ -322,6 +328,7 @@ const WORDS = {
     title: 'The Long Odds', goal: 'Ada Rusk fuhr einen Krankenwagen, bis zu der Nacht, in der sie zu spät kam. Jetzt klingeln die Münztelefone von Vantry für sie.', adult: 'Für Erwachsene: Gewalt und Blut.',
     keysTitle: '{← →} gehen oder fahren · {E} Auto oder Telefon · {Space} schießen · {?} alle Tasten', fresh: '{N} beginnt eine neue Geschichte', resume: 'Mit {Space} geht es weiter', cardKey: 'Weiter mit {Space}', kWalk: 'Gehen, oder fahren und lenken', kDoor: 'Ein- oder aussteigen, oder abheben', kShoot: 'Zu Fuß schießen; im Auto Handbremse', kFire: 'Aus dem Auto schießen', kSwap: 'Nächste Waffe', kMouse: 'Zielen und schießen, zu Fuß',
     says: '{who}: {text}', progress: 'Aufträge erledigt: {n} von {all}. {odds}', keySpace: 'Leertaste', tipOut: '{E} zum Aussteigen und Abheben', tipStop: 'Halte hier an', tooFast: 'Zu schnell zum Aussteigen', noRoom: 'Kein Platz zum Aussteigen', noCar: 'Kein Auto in Reichweite',
+    giveUp: 'Diesen Auftrag aufgeben {G}', giveUpSure: 'Noch einmal {G} zum Aufgeben: Der Auftrag gilt als gescheitert', walkHome: 'Zu Fuß nach Hause gehen {G}', walkHomeSure: 'Noch einmal {G}: Dann stehst du zu Fuß am ersten Telefon', kWayOut: 'In der Pause: Auftrag aufgeben oder nach Hause gehen', walked: 'Du bist zu Fuß nach Hause gegangen.', shortened: 'Die Quote ist gesunken: Diesmal ist es etwas leichter.', f_quit: 'Du hast aufgegeben.',
     dead: 'TOT', held: 'VERHAFTET', settled: 'Die Wetten auf dich sind ausgezahlt.', odds: '{n} zu 1', tipDoor: '{E} zum Einsteigen', tipPhone: '{E} zum Abheben', ringing: 'Ein Telefon klingelt. Folge dem Pfeil.', stands: 'Gesundheit {hp}. Geld {n}. Gesucht {w} von 6. {todo}',
     pistol: 'Pistole', scatter: 'Schrotflinte', rattler: 'Ratsche', bare: 'Keine Waffe', health: 'Verband', armour: 'Weste', runabout: 'Pip-Kleinwagen', saloon: 'Marlow-Limousine', taxi: 'Vantry-Taxi', racer: 'Kestrel', van: 'Hobb-Transporter', ambulance: 'Krankenwagen', lorry: 'Dray-Laster', police: 'Streifenwagen', wantedNow: 'Gesucht: {n} von 6', sprayed: 'Neuer Lack. Niemand kennt diesen Wagen.', crushed: 'Gepresst. Diesen Wagen gab es nie.', stops: { one: 'Noch 1', other: 'Noch {n}' }, respect: 'Respekt: {list}',
     exchange: 'Unbekannter Anrufer', nobody: 'Ein zerrissener gelber Zettel', ada: 'Ada', local: 'Die Gewerkschaft', halcyon: 'Halcyon Versicherung', magpies: 'Die Elstern', vigil: 'Die Nachtwache',
@@ -344,6 +351,7 @@ const WORDS = {
     title: '冷门', goal: '艾达·拉斯克开过救护车，直到那一夜她去晚了。如今，万特里的公用电话只为她响。', adult: '成人内容：含暴力与血腥。',
     keysTitle: '{← →} 走路或开车 · {E} 上车或接电话 · {Space} 开枪 · {?} 全部操作', fresh: '按 {N} 开始新故事', resume: '按 {Space} 继续故事', cardKey: '按 {Space} 继续', kWalk: '走路，或开车转向', kDoor: '上车、下车，或接电话', kShoot: '步行时开枪；开车时拉手刹', kFire: '在车上开枪', kSwap: '换武器', kMouse: '步行时瞄准并开枪',
     says: '{who}：{text}', progress: '已完成任务：{n}/{all}。{odds}', keySpace: '空格', tipOut: '按 {E} 下车接电话', tipStop: '在这里停车', tooFast: '车速太快，下不了车', noRoom: '没有地方下车', noCar: '附近没有车',
+    giveUp: '按 {G} 放弃这个任务', giveUpSure: '再按一次 {G} 确认放弃：算作任务失败', walkHome: '按 {G} 走路回家', walkHomeSure: '再按一次 {G}：你会步行回到最初那部电话旁', kWayOut: '暂停时：放弃任务，或走路回家', walked: '你走路回了家。', shortened: '赔率降了：这一次会容易一些。', f_quit: '你放弃了。',
     dead: '你死了', held: '被捕', settled: '押在你身上的赌注已经结清。', odds: '1 赔 {n}', tipDoor: '按 {E} 上车', tipPhone: '按 {E} 接电话', ringing: '有部电话在响。跟着箭头走。', stands: '体力 {hp}。现金 {n}。通缉 {w} 级，最高 6 级。{todo}',
     pistol: '手枪', scatter: '霰弹枪', rattler: '冲锋枪', bare: '没有武器', health: '绷带', armour: '防弹衣', runabout: '皮普小车', saloon: '马洛轿车', taxi: '万特里出租车', racer: '红隼跑车', van: '霍布厢货', ambulance: '救护车', lorry: '德雷卡车', police: '警车', wantedNow: '通缉 {n} 级，最高 6 级', sprayed: '换了新漆，没人认得这辆车了。', crushed: '压扁了。世上从来没有过这辆车。', stops: { other: '还剩 {n}' }, respect: '声望：{list}',
     exchange: '陌生来电', nobody: '一张撕破的黄色小票', ada: '艾达', local: '码头工会', halcyon: '翠鸟保险', magpies: '喜鹊帮', vigil: '守夜会',
@@ -1353,6 +1361,10 @@ function places(city) {
   return all;
 }
 const newStory = () => ({ done: [], respect: { local: 0, halcyon: 0, magpies: 0, vigil: 0 }, job: null, end: null, tries: 0 });
+// After two failures in a row a job gets easier, and after three once more: a fifth more time, a fifth fewer people and police
+// each time. How many tries went wrong is kept in s.tries, and only the next job can be tried, so it is always about that one.
+const easing = s => Math.min(2, Math.max(0, s.tries - 1));
+const more = (s, much) => much * (5 + easing(s)) / 5, fewer = (s, many) => Math.round(many * (5 - easing(s)) / 5);
 const nextJob = s => JOBS.find(j => !s.done.includes(j.id)) ?? null;
 // Whose phone rings for a job: a faction's own, or for some jobs whoever respects you most.
 const giver = (s, job) => job.by === 'any' || job.by === 'best' ? FACTIONS.reduce((a, b) => s.respect[b] > s.respect[a] ? b : a) : job.by;
@@ -1376,12 +1388,12 @@ function nextStep(w, s, map) {
   job.step++;
   const step = stepOf(s);
   if (!step) { finish(w, s, all); return; }
-  Object.assign(job, { left: step.secs ?? step.par ?? null, got: 0, seen: [], near: -7, there: false, from: w.tally.people });
+  Object.assign(job, { left: step.secs ? step.do === 'hold' || step.soft ? step.secs : more(s, step.secs) : step.par ?? null, got: 0, seen: [], near: -7, there: false, from: w.tally.people });
   w.truce = ['fight', 'hold', 'choose'].includes(step.do); if (w.truce) w.heat = 0;
-  if (step.heat) { w.heat = Math.max(w.heat, step.heat); if (step.vest) w.me.hp = w.me.armour = 100; }
+  if (step.heat) { w.heat = Math.max(w.heat, fewer(s, step.heat)); if (step.vest) w.me.hp = w.me.armour = 100; }
   if (step.do === 'take') { const at = beside(w.city, map[step.at]); job.car = Object.assign(newCar(step.kind, at.x, at.z, 0), { kept: true }); w.cars = w.cars.filter(c => c === w.me.car || !near(c, at, 7)); w.cars.push(job.car); }
   if ((step.do === 'fight' || step.do === 'hold') && !w.me.gun) { w.me.gun = 'pistol'; w.me.ammo.pistol = 60; tell_(w, 'crate', { kind: 'pistol' }); }      // someone left it by the phone
-  if (step.do === 'fight') { job.cast = band(w, map[step.at], step.n, 9); if (step.friends) job.pals = pals(w, Math.max(1, Math.floor(s.respect[job.by] / 20)) + Math.min(4, s.tries)); }
+  if (step.do === 'fight') { job.cast = band(w, map[step.at], fewer(s, step.n), 9); if (step.friends) job.pals = pals(w, Math.max(1, Math.floor(s.respect[job.by] / 20)) + Math.min(4, s.tries)); }
   if (step.do === 'trail') { const at = map[step.from]; const p = Object.assign(newPerson(at.x, at.z, 1), { kept: true, to: map[step.to], state: 'errand' }); w.people.push(p); job.cast = [p]; }
   tell_(w, 'step', { id: job.id, n: job.step });
 }
@@ -1409,6 +1421,12 @@ function fail(w, s, why) {
   if (FACTIONS.includes(job.by)) respectOf(s, job.by, -5);
   release(job); w.truce = false; s.job = null; s.tries++;
   tell_(w, 'failed', { id: job.id, why });
+}
+// A way out for someone stuck, between two jobs: on foot by the first phone. The car stays behind, and nothing else changes.
+function walkHome(w, s, map) {
+  const { x, z } = map.phone1; if (s.job || w.me.down) return false;
+  w.cars = w.cars.filter(c => !(c.wreck && near(c, map.phone1, 7)));                    // no wreck in the way there
+  Object.assign(w.me, { x, z, car: null }); tell_(w, 'home'); return true;
 }
 const release = job => { for (const p of [...job.cast, ...job.pals]) { p.kept = p.foe = p.friend = false; if (p.state !== 'dead') p.state = 'walk'; } if (job.car) job.car.kept = false; };
 
@@ -1450,15 +1468,15 @@ function follow(w, s, map, dt) {
   if (step.do === 'hold') {
     if (!job.there) return;
     if (!near(at, map[step.at], 26)) { job.seen.push(0); if (job.seen.length * dt > 6) return fail(w, s, 'left'); } else job.seen = [];
-    const due = Math.floor((1 - job.left / step.secs) * step.n * 1.2); while (job.got < Math.min(step.n, due)) { job.got++; const from = map[step.at]; job.cast.push(...band(w, { x: from.x + (job.got % 2 ? 22 : -22), z: from.z }, 1, 4)); }
+    const n = fewer(s, step.n), due = Math.floor((1 - job.left / step.secs) * n * 1.2); while (job.got < Math.min(n, due)) { job.got++; const from = map[step.at]; job.cast.push(...band(w, { x: from.x + (job.got % 2 ? 22 : -22), z: from.z }, 1, 4)); }
     ok = late;
   }
   if (step.do === 'trail') {
     const [p] = job.cast, d = Math.hypot(p.x - at.x, p.z - at.z);
     if (p.state === 'dead') return fail(w, s, 'lost');
     job.near = d < 7 || job.near < 0 ? job.near + dt : 0;                  // a few seconds to step back first
-    if (job.near > 1.2) { fail(w, s, 'seen'); scare(p, at.x, at.z, 9); return; }
-    if (d > 55) return fail(w, s, 'lost');
+    if (job.near > more(s, 1.2)) { fail(w, s, 'seen'); scare(p, at.x, at.z, 9); return; }
+    if (d > more(s, 55)) return fail(w, s, 'lost');
     ok = near(p, p.to, 9);
   }
   if (step.do === 'choose') { const k = step.at.findIndex(p => !me.car && near(me, map[p], 3)); if (k >= 0) { s.end = step.ends[k]; ok = true; } }
@@ -1668,7 +1686,7 @@ let tipNow = null; function tip_(key) { if (key === tipNow) return; tipNow = key
 const TINT_FOE = mix(PALETTE.red, BG, 0.15), TINT_PAL = mix(PALETTE.green, BG, 0.1), TINT_ME = new THREE.Color(PALETTE.accent), TINT_COP = mix(PALETTE.blue, '#101830', 0.55), TINT_LEG = new THREE.Color('#23252e'), TINT_GREY = new THREE.Color('#e6e6e6'), TINT_BLOOD = mix(PALETTE.red, '#7a0008', 0.7), SKIN_ = SKINS.map(c => new THREE.Color(c));
 // ---- The story on screen: phones, cards, the arrow, what to do now, saving and the endings --------
 // The rules are in story.js. While a card is open the city waits, so there is time to read it.
-let tale = newStory(), spots, card = null, after = [], ringIn = 0, radioIn = 0, radioSays = '', arrow, beams = [], fresh_ = false, lastCount = 0, saidTodo = '', newIn = 0, leftWas = 0;
+let tale = newStory(), spots, card = null, after = [], ringIn = 0, radioIn = 0, radioSays = '', arrow, beams = [], fresh_ = false, lastCount = 0, saidTodo = '', newIn = 0, leftWas = 0, sure = false;
 const kept = () => FIXED_SEED ? null : saved.get('state', null);
 function keepTale() { if (FIXED_SEED) return; const { done, respect, late, won, tries } = tale; saved.set('state', { done, respect, late, won, tries, odds: w.odds, money: w.money }); }
 function openTale() {
@@ -1691,7 +1709,7 @@ function buildTale() {
   arrow = new THREE.Group(); const flat = (size, color, y) => { const m = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true })); m.scale.setScalar(size); m.renderOrder = 9 + y; arrow.add(m); }; flat(1.35, BG, 0); flat(1, PALETTE.yellow, 1); scene.add(arrow);
   const tube = new THREE.CylinderGeometry(1, 1, 1, 28, 1, true); for (let k = 0; k < 8; k++) { const m = new THREE.Mesh(tube, new THREE.MeshBasicMaterial({ color: PALETTE.yellow, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false })); m.visible = false; scene.add(m); beams.push(m); }
 }
-function openCard(name, who, text, then) { card = { age: 0, then }; put_('card-name', name); put_('card-who', who); put_('card-text', text); $('card').hidden = false; $('herald').className = ''; urge(sentences([name, who ? say('says', { who, text }) : text], LANG)); }
+function openCard(name, who, text, then, note = '') { card = { age: 0, then }; put_('card-name', name); put_('card-who', who); put_('card-text', text); put_('card-note', note); $('card').hidden = false; $('herald').className = ''; urge(sentences([name, who ? say('says', { who, text }) : text, note], LANG)); }
 function closeCard() { const { then } = card; card = null; $('card').hidden = true; sound(700, 0.05, 'triangle', 500, 0.08); then?.(); }
 const clock_ = s => `${Math.floor(s / 60)}:${String(Math.ceil(s) % 60 === 0 && s % 60 ? 59 : Math.floor(s % 60)).padStart(2, '0')}`;
 // How many are still to go, where a step has several: knocks, patients, corners, people to bring down.
@@ -1711,7 +1729,7 @@ function ending() {
   score = w.money; saved.remove('state'); endRound(true, { title: say(`e_${tale.end}`), detail: lines.join('\n') }); urge(sentences([say(`e_${tale.end}`), ...lines], LANG));
 }
 function showTale(e) {
-  if (e.what === 'job') { const name = say(`j_${e.id}`); log('info', 'job', e.id); openCard(name, say(e.by), say(`b_${e.id}`)); }
+  if (e.what === 'job') { const name = say(`j_${e.id}`); log('info', 'job', e.id); openCard(name, say(e.by), say(`b_${e.id}`), null, easing(tale) ? say('shortened') : ''); }
   if (e.what === 'step' && !card) { sound(620, 0.09, 'triangle', 930, 0.12); }
   if (e.what === 'stop') { if (e.left) { herald(say('stops', { n: e.left })); tell(say('stops', { n: e.left })); } sound(740, 0.12, 'triangle', 1100, 0.16); }
   if (e.what === 'crushed') { herald(say('crushed'), 3); tell(say('crushed')); noise(0.8, 0.6, 300); if (!calm()) shake = 0.4; }
@@ -1723,7 +1741,19 @@ function showTale(e) {
   }
   if (e.what === 'down') { keepTale(); tell(say('settled')); put_('radio', say('settled')); radioIn = 5; }
   if (e.what === 'awake') keepTale();
+  if (e.what === 'home') { herald(say('walked'), 3); tell(say('walked')); eye.x = w.me.x; eye.z = w.me.z; }
 }
+// On the pause screen: give up the job, or walk home between two jobs. It takes a second press.
+const wayOut = () => card || w.me.down || tale.end ? '' : tale.job ? 'giveUp' : 'walkHome';
+function takeWayOut() {
+  const key = wayOut(); if (!key) return;
+  if (!sure) { sure = true; showWayOut(); urge(spoken(`${key}Sure`)); return; }
+  if (key === 'giveUp') fail(w, tale, 'quit'); else walkHome(w, tale, spots);
+  show('playing');
+}
+function showWayOut() { const key = wayOut(); $('way-out').hidden = !key; if (key) { const text = sure ? `${key}Sure` : key; if ($('way-out').dataset.text !== text) { $('way-out').dataset.text = text; fill($('way-out'), text); } } }
+function pausedInput(code) { if (code === 'g') takeWayOut(); }
+$('way-out').onclick = takeWayOut;
 // One step of the story. Returns true while a card holds the city still.
 function tellTale(dt) {
   if (card) { card.age += dt; if (card.age > 0.4 && (wasPressed('action') || wasPressed('door') || wasPressed('fire') || wasClicked(0))) closeCard(); return true; }
@@ -1740,6 +1770,7 @@ function drawTale(dt) {
   if (crash && left && left < leftWas) { herald(say('stops', { n: left })); tell(say('stops', { n: left })); } leftWas = left;
   put_('todo-left', left ? say('stops', { n: left }) : ''); put_('todo-text', doing); $('todo').hidden = !doing; put_('todo-time', job?.left != null ? clock_(job.left) : '');
   $('todo-time').classList.toggle('late', job?.left != null && job.left < 10);
+  if (state !== 'paused') sure = false; showWayOut();
   if (state === 'paused') put_('standing', say('respect', { list: FACTIONS.map(f => `${say(f)} ${tale.respect[f]}`).join(' · ') }));
   beams.forEach((m, k) => { const o = list[k]; m.visible = !!o; if (!o) return; const live = o.state !== undefined || o.kind !== undefined, r = live ? 2.6 : 2.2, up = calm() ? 0 : Math.sin(w.time * 3 + k) * 0.25; m.position.set(o.x, (live ? 1.6 : 3) + up * 0.4, o.z); m.scale.set(r, live ? 3.2 : 6, r); m.material.color.set(o.foe ? PALETTE.red : PALETTE.yellow); m.material.opacity = 0.3 + up * 0.2; });
   const to = list.slice().sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z))[0], far = to ? Math.hypot(to.x - at.x, to.z - at.z) : 0; arrow.visible = far > 9;

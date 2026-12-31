@@ -21,6 +21,8 @@ export function bot() {
     const { me } = w, at = S.spotOf(w), input = { x: 0, y: 0, gas: 0, steer: 0, hand: false, shoot: false, aim: null }, step = s.job && T.JOBS.find(j => j.id === s.job.id).steps[s.job.step];
     mind.press = Math.max(0, mind.press - dt);
     const press = () => { if (!mind.press) { mind.press = 0.5; S.door(w); } };
+    // A minute on one spot with no job: walk home, as anyone could from the pause screen.
+    if (s.job || gap(at, mind.camp ?? { x: 1e9, z: 0 }) > 10) { mind.camp = { x: at.x, z: at.z }; mind.lost = 0; } else if ((mind.lost += dt) > 60) { mind.lost = 0; T.walkHome(w, s, map); return input; }
     let goal = T.targets(w, s, map)[0] ?? null;
     if (step?.do === 'rounds') goal = T.targets(w, s, map).sort((a, b) => gap(a, at) - gap(b, at))[0];
     const hunted = S.wanted(w) && (!step || step.do === 'shake' || S.wanted(w) > 1) && !['fight', 'hold', 'trail', 'choose', 'rounds', 'race'].includes(step?.do) && !(step?.heat);
@@ -51,6 +53,8 @@ export function bot() {
     const { steer, off } = towards(car, to.x, to.z), v = ahead(car); if (Math.abs(off) > 0.5) pace = 7; if (goal && gap(goal, car) < 20 && step?.do !== 'race') pace = Math.min(pace, 2 + gap(goal, car) * 0.45);
     const cos = Math.cos(car.angle), sin = Math.sin(car.angle);
     if (step?.clean) for (const p of w.people) { const f = (p.x - car.x) * cos + (p.z - car.z) * sin, q = (p.z - car.z) * cos - (p.x - car.x) * sin; if (p.state !== 'dead' && f > 0 && f < 5 + v * 0.9 && Math.abs(q) < 2.2) pace = 0; }
+    // People who will not move on: back away and go round them.
+    mind.wait = pace ? 0 : (mind.wait ?? 0) + dt; if (mind.wait > 4) { mind.wait = 0; mind.back = 1.2; }
     mind.stuck = speedOf(car) < 0.6 && pace > 1 ? mind.stuck + dt : Math.max(0, mind.stuck - dt); if (mind.stuck > 1) { mind.back = 1.2; mind.stuck = 0; } mind.back = Math.max(0, mind.back - dt);
     if (mind.back) return { ...input, gas: -1, steer: -steer };
     return { ...input, gas: v > pace + 1 ? -1 : v < pace ? 1 : 0, steer };

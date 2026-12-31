@@ -1,6 +1,6 @@
 // ---- The story on screen: phones, cards, the arrow, what to do now, saving and the endings --------
 // The rules are in story.js. While a card is open the city waits, so there is time to read it.
-let tale = newStory(), spots, card = null, after = [], ringIn = 0, radioIn = 0, radioSays = '', arrow, beams = [], fresh_ = false, lastCount = 0, saidTodo = '', newIn = 0, leftWas = 0;
+let tale = newStory(), spots, card = null, after = [], ringIn = 0, radioIn = 0, radioSays = '', arrow, beams = [], fresh_ = false, lastCount = 0, saidTodo = '', newIn = 0, leftWas = 0, sure = false;
 const kept = () => FIXED_SEED ? null : saved.get('state', null);
 function keepTale() { if (FIXED_SEED) return; const { done, respect, late, won, tries } = tale; saved.set('state', { done, respect, late, won, tries, odds: w.odds, money: w.money }); }
 function openTale() {
@@ -23,7 +23,7 @@ function buildTale() {
   arrow = new THREE.Group(); const flat = (size, color, y) => { const m = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true })); m.scale.setScalar(size); m.renderOrder = 9 + y; arrow.add(m); }; flat(1.35, BG, 0); flat(1, PALETTE.yellow, 1); scene.add(arrow);
   const tube = new THREE.CylinderGeometry(1, 1, 1, 28, 1, true); for (let k = 0; k < 8; k++) { const m = new THREE.Mesh(tube, new THREE.MeshBasicMaterial({ color: PALETTE.yellow, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false })); m.visible = false; scene.add(m); beams.push(m); }
 }
-function openCard(name, who, text, then) { card = { age: 0, then }; put_('card-name', name); put_('card-who', who); put_('card-text', text); $('card').hidden = false; $('herald').className = ''; urge(sentences([name, who ? say('says', { who, text }) : text], LANG)); }
+function openCard(name, who, text, then, note = '') { card = { age: 0, then }; put_('card-name', name); put_('card-who', who); put_('card-text', text); put_('card-note', note); $('card').hidden = false; $('herald').className = ''; urge(sentences([name, who ? say('says', { who, text }) : text, note], LANG)); }
 function closeCard() { const { then } = card; card = null; $('card').hidden = true; sound(700, 0.05, 'triangle', 500, 0.08); then?.(); }
 const clock_ = s => `${Math.floor(s / 60)}:${String(Math.ceil(s) % 60 === 0 && s % 60 ? 59 : Math.floor(s % 60)).padStart(2, '0')}`;
 // How many are still to go, where a step has several: knocks, patients, corners, people to bring down.
@@ -43,7 +43,7 @@ function ending() {
   score = w.money; saved.remove('state'); endRound(true, { title: say(`e_${tale.end}`), detail: lines.join('\n') }); urge(sentences([say(`e_${tale.end}`), ...lines], LANG));
 }
 function showTale(e) {
-  if (e.what === 'job') { const name = say(`j_${e.id}`); log('info', 'job', e.id); openCard(name, say(e.by), say(`b_${e.id}`)); }
+  if (e.what === 'job') { const name = say(`j_${e.id}`); log('info', 'job', e.id); openCard(name, say(e.by), say(`b_${e.id}`), null, easing(tale) ? say('shortened') : ''); }
   if (e.what === 'step' && !card) { sound(620, 0.09, 'triangle', 930, 0.12); }
   if (e.what === 'stop') { if (e.left) { herald(say('stops', { n: e.left })); tell(say('stops', { n: e.left })); } sound(740, 0.12, 'triangle', 1100, 0.16); }
   if (e.what === 'crushed') { herald(say('crushed'), 3); tell(say('crushed')); noise(0.8, 0.6, 300); if (!calm()) shake = 0.4; }
@@ -55,7 +55,19 @@ function showTale(e) {
   }
   if (e.what === 'down') { keepTale(); tell(say('settled')); put_('radio', say('settled')); radioIn = 5; }
   if (e.what === 'awake') keepTale();
+  if (e.what === 'home') { herald(say('walked'), 3); tell(say('walked')); eye.x = w.me.x; eye.z = w.me.z; }
 }
+// On the pause screen: give up the job, or walk home between two jobs. It takes a second press.
+const wayOut = () => card || w.me.down || tale.end ? '' : tale.job ? 'giveUp' : 'walkHome';
+function takeWayOut() {
+  const key = wayOut(); if (!key) return;
+  if (!sure) { sure = true; showWayOut(); urge(spoken(`${key}Sure`)); return; }
+  if (key === 'giveUp') fail(w, tale, 'quit'); else walkHome(w, tale, spots);
+  show('playing');
+}
+function showWayOut() { const key = wayOut(); $('way-out').hidden = !key; if (key) { const text = sure ? `${key}Sure` : key; if ($('way-out').dataset.text !== text) { $('way-out').dataset.text = text; fill($('way-out'), text); } } }
+function pausedInput(code) { if (code === 'g') takeWayOut(); }
+$('way-out').onclick = takeWayOut;
 // One step of the story. Returns true while a card holds the city still.
 function tellTale(dt) {
   if (card) { card.age += dt; if (card.age > 0.4 && (wasPressed('action') || wasPressed('door') || wasPressed('fire') || wasClicked(0))) closeCard(); return true; }
@@ -72,6 +84,7 @@ function drawTale(dt) {
   if (crash && left && left < leftWas) { herald(say('stops', { n: left })); tell(say('stops', { n: left })); } leftWas = left;
   put_('todo-left', left ? say('stops', { n: left }) : ''); put_('todo-text', doing); $('todo').hidden = !doing; put_('todo-time', job?.left != null ? clock_(job.left) : '');
   $('todo-time').classList.toggle('late', job?.left != null && job.left < 10);
+  if (state !== 'paused') sure = false; showWayOut();
   if (state === 'paused') put_('standing', say('respect', { list: FACTIONS.map(f => `${say(f)} ${tale.respect[f]}`).join(' · ') }));
   beams.forEach((m, k) => { const o = list[k]; m.visible = !!o; if (!o) return; const live = o.state !== undefined || o.kind !== undefined, r = live ? 2.6 : 2.2, up = calm() ? 0 : Math.sin(w.time * 3 + k) * 0.25; m.position.set(o.x, (live ? 1.6 : 3) + up * 0.4, o.z); m.scale.set(r, live ? 3.2 : 6, r); m.material.color.set(o.foe ? PALETTE.red : PALETTE.yellow); m.material.opacity = 0.3 + up * 0.2; });
   const to = list.slice().sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z))[0], far = to ? Math.hypot(to.x - at.x, to.z - at.z) : 0; arrow.visible = far > 9;
