@@ -101,4 +101,4 @@ async () => {
     if (!out[`gives${n}`]) errs.push(`giving up ${n}: ${T.state}, tries ${tale.tries}, job ${!!tale.job}, said ${said}`);
   }
   return JSON.stringify({ ok: !errs.length && Object.values(out).every(Boolean), out, errs });
-};
+}

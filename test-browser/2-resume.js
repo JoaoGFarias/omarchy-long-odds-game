@@ -61,4 +61,4 @@ async () => {
   key(' ', 'Space');
   out.again = await until(() => T.state === 'playing' && T.tale.done.length === 0);
   return JSON.stringify({ ok: !errs.length && Object.values(out).every(Boolean), out, ends, errs });
-};
+}
