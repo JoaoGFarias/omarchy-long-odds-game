@@ -38,6 +38,8 @@ It then appears in Game Vibes as **The Long Odds**. To remove it: `omarchy games
 | Esc or P | Pause, resume, or go back to the list |
 | M | Sound on or off |
 
+Every key and every gamepad button can be changed, in the options (`O`) under Controls: two keys and one button for each action. If something else already had the key, the two swap. Button names follow the gamepad: PlayStation, Xbox, Nintendo, or numbers for any other. `Esc` always pauses.
+
 With a gamepad, the stick or the cross stands for the arrows and the triggers drive. A shoots or pulls the handbrake, X shoots from a car, Y gets in, out, or picks up the phone, the right bumper changes weapon, the left one reads out, Start pauses. On the title, pause, end and options screens the stick or the cross goes from button to button, A presses and B goes back.
 
 The city waits when you turn to another window. Follow the yellow arrow: it points to the ringing phone, and then to wherever the job goes on. What to do now stands at the top left, with the clock when there is one.
