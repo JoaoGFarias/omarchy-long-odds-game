@@ -14,6 +14,8 @@ Ada Rusk drove an ambulance, until the night she was late. Now the payphones of 
 - The story is saved after every job.
 - Every car has its own engine, louder the harder it pulls and the nearer it is, and everyone has their own voice. The options make the street quiet or silence it.
 
+The [story](docs/STORY.md) and the [walkthrough](docs/WALKTHROUGH.md) give everything away. [TECHNICAL.md](docs/TECHNICAL.md) says how it is built.
+
 ## Install
 
 ```bash
