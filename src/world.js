@@ -525,11 +525,9 @@ function wake(world) {
   say_(world, 'awake');
 }
 
-// input: { x, y: which way to walk, screen-wise; gas, steer, hand; shoot; aim: an angle or null }.
-export function tick(world, input, dt) {
-  const { me, city, roll } = world;
-  world.time += dt;
-  me.cool = Math.max(0, me.cool - dt);
+// One step of the player: lying down, at the wheel or on foot.
+function moveMe(world, input, dt, me) {
+  const { city } = world;
   if (me.down) {
     me.down -= dt;
     if (me.down <= 0) wake(world);
@@ -545,6 +543,9 @@ export function tick(world, input, dt) {
     else if (d) me.angle = Math.atan2(input.y, input.x);
     if (d) tread(city, me, (input.x / Math.max(1, d)) * 5.6 * dt, (input.y / Math.max(1, d)) * 5.6 * dt);
   }
+}
+
+function shoot(world, input, me) {
   if (input.shoot && me.gun && !me.down && !me.cool) {
     me.cool = GUNS[me.gun].gap;
     me.ammo[me.gun]--;
@@ -553,8 +554,11 @@ export function tick(world, input, dt) {
     fire(world, c ? { x: c.x + Math.cos(side) * 1.4, z: c.z + Math.sin(side) * 1.4 } : me, input.aim ?? me.angle, me.gun, true);
     if (!me.ammo[me.gun]) me.gun = Object.keys(GUNS).find(k => me.ammo[k] > 0) ?? null;
   }
+}
 
-  const at = spotOf(world);
+// Everybody else's cars. A driver whose car burns gets out and runs.
+function driveOthers(world, dt, at, me, roll) {
+  const { city } = world;
   const bodies = world.cars.filter(c => gap(c, at) < 140).flatMap(c => circles(c).map(o => ({ ...o, car: c })));
   const feet = world.people.filter(p => p.state !== 'dead').map(p => ({ x: p.x, z: p.z, r: 0.7 }));
   if (!me.car && !me.down) feet.push({ x: me.x, z: me.z, r: 0.7 });
@@ -576,8 +580,11 @@ export function tick(world, input, dt) {
       if (!motorist.car.wreck) world.people.push(person);
     }
   world.drivers = world.drivers.filter(d => !d.gone);
-  hunt(world, dt);
-  cast(world, dt);
+}
+
+// Walls, fire, and cars without a driver.
+function rollCars(world, dt, me) {
+  const { city } = world;
   const busy = new Set([me.car, ...world.drivers.map(d => d.car), ...world.police.map(c => c.car)]);
   for (const car of world.cars) {
     if (!busy.has(car) && (speedOf(car) > 0.01 || car.spin)) drive(car, { hand: true }, dt);
@@ -601,6 +608,10 @@ export function tick(world, input, dt) {
       }
     }
   }
+}
+
+// Cars against cars.
+function crashCars(world, me) {
   const quick = new Map(world.cars.map(c => [c, speedOf(c)]));
   for (let i = 0; i < world.cars.length; i++)
     // Stryker disable EqualityOperator: a car never hits itself, as every push would be nought
@@ -621,6 +632,11 @@ export function tick(world, input, dt) {
         harmMe(world, Math.max(0, hard - 16));
       }
     }
+}
+
+// Those on foot: where they go, who is hit, and who jumps aside.
+function moveFolk(world, dt, roll, me) {
+  const { city } = world;
   for (const person of world.people) {
     if (person.state === 'dead') continue;
     if (person.state !== 'duty' && person.state !== 'errand') stroll(city, person, roll, dt);
@@ -643,6 +659,11 @@ export function tick(world, input, dt) {
         person.shout = world.time;
     }
   }
+}
+
+// Cars against the player on foot.
+function runOver(world, me) {
+  const { city } = world;
   if (!me.car && !me.down)
     for (const car of world.cars) {
       const v = struck(car, me);
@@ -654,7 +675,9 @@ export function tick(world, input, dt) {
         tread(city, me, ((me.x - car.x) / d) * 0.1, ((me.z - car.z) / d) * 0.1);
       }
     }
-  flyShots(world, dt);
+}
+
+function pickCrates(world, dt, me, at) {
   for (const crate of world.crates) {
     if (crate.back) {
       crate.back = Math.max(0, crate.back - dt);
@@ -670,6 +693,26 @@ export function tick(world, input, dt) {
     }
     say_(world, 'crate', { kind: crate.what });
   }
+}
+
+// input: { x, y: which way to walk, screen-wise; gas, steer, hand; shoot; aim: an angle or null }.
+export function tick(world, input, dt) {
+  const { me, roll } = world;
+  world.time += dt;
+  me.cool = Math.max(0, me.cool - dt);
+  moveMe(world, input, dt, me);
+  shoot(world, input, me);
+
+  const at = spotOf(world);
+  driveOthers(world, dt, at, me, roll);
+  hunt(world, dt);
+  cast(world, dt);
+  rollCars(world, dt, me);
+  crashCars(world, me);
+  moveFolk(world, dt, roll, me);
+  runOver(world, me);
+  flyShots(world, dt);
+  pickCrates(world, dt, me, at);
 
   for (const s of world.sprays) {
     s.back = Math.max(0, s.back - dt);

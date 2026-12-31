@@ -601,15 +601,8 @@ function update(dt) {
   for (const e of happened) show_(e);
 }
 
-function draw(dt) {
-  if (!world) return;
-  hearStreet(state === 'playing' && !card);
-  const { me } = world;
-  const at = spotOf(world);
-  const fast = me.car ? speedOf(me.car) : 0;
-  document.body.classList.toggle('playing', state === 'playing');
-  const goals = drawTale(dt);
-  const ease = (a, b, k) => THREE.MathUtils.damp(a, b, k, dt);
+// The camera hangs above, a little ahead of a car and higher when it is fast.
+function followMe(me, ease, at, fast) {
   const lead = me.car ? 0.75 : 0;
   eye.x = ease(eye.x, at.x + (me.car?.vx ?? 0) * lead, 3.5);
   eye.z = ease(eye.z, at.z + (me.car?.vz ?? 0) * lead * 0.8, 3.5);
@@ -619,7 +612,10 @@ function draw(dt) {
   camera.lookAt(eye.x, 0, eye.z);
   sun.position.set(eye.x - 26, 70, eye.z + 20);
   sun.target.position.set(eye.x, 0, eye.z);
-  // Cars
+}
+
+// Cars
+function drawCars(dt) {
   const here = new Set(world.cars);
   for (const [car, model] of carViews)
     if (!here.has(car)) {
@@ -665,7 +661,10 @@ function draw(dt) {
           size: 0.4,
         });
   });
-  // People: shoulders, head, two arms, two legs and, for pensioners, a stick
+}
+
+// People: shoulders, head, two arms, two legs and, for pensioners, a stick
+function drawFolk(me) {
   const all =
     me.car || (me.down && me.end === 'held')
       ? world.people
@@ -723,38 +722,50 @@ function draw(dt) {
   }
   for (let k = n; k < CROWD * PARTS; k++) folk.setMatrixAt(k, hide);
   folk.instanceMatrix.needsUpdate = folk.instanceColor.needsUpdate = true;
-  n = 0;
+}
+
+function drawBlood() {
+  let blot = 0;
   for (const stain of world.blood) {
     const r = Math.min(1, (world.time - stain.at) * 1.5 + 0.2);
     for (let k = 0; k < 5; k++) {
       const a = stain.x * 9 + k * 2.4;
       const d = k ? 0.6 + k * 0.22 : 0;
       blots.setMatrixAt(
-        n,
-        place(stain.x + Math.cos(a) * d * r, 0.03 + n * 0.00008, stain.z + Math.sin(a) * d * r, 0, (k ? 0.45 - k * 0.05 : 0.95) * r),
+        blot,
+        place(stain.x + Math.cos(a) * d * r, 0.03 + blot * 0.00008, stain.z + Math.sin(a) * d * r, 0, (k ? 0.45 - k * 0.05 : 0.95) * r),
       );
-      blots.setColorAt(n++, TINT_BLOOD);
+      blots.setColorAt(blot++, TINT_BLOOD);
     }
   }
-  for (; n < 400; n++) blots.setMatrixAt(n, hide);
+  for (; blot < 400; blot++) blots.setMatrixAt(blot, hide);
   blots.instanceMatrix.needsUpdate = blots.instanceColor.needsUpdate = true;
-  n = 0;
+}
+
+function drawCrates() {
+  let side = 0;
   for (const crate of world.crates) {
     const s = crate.back ? 0 : 1;
     const y = 0.8 + (calm() ? 0 : Math.sin(world.time * 3 + crate.x) * 0.12);
     const tint = { health: PALETTE.red, armour: PALETTE.cyan }[crate.what] ?? PALETTE.yellow;
     const a = calm() ? 0 : world.time;
-    crateViews.setMatrixAt(n, place(crate.x, y, crate.z, a, 1.1 * s, 0.9 * s, 1.1 * s));
-    crateViews.setColorAt(n++, TINT.set(tint));
-    crateViews.setMatrixAt(n, place(crate.x, y, crate.z, a, 1.16 * s, 0.94 * s, 0.3 * s));
-    crateViews.setColorAt(n++, TINT.set('#ffffff'));
+    crateViews.setMatrixAt(side, place(crate.x, y, crate.z, a, 1.1 * s, 0.9 * s, 1.1 * s));
+    crateViews.setColorAt(side++, TINT.set(tint));
+    crateViews.setMatrixAt(side, place(crate.x, y, crate.z, a, 1.16 * s, 0.94 * s, 0.3 * s));
+    crateViews.setColorAt(side++, TINT.set('#ffffff'));
   }
   crateViews.instanceMatrix.needsUpdate = crateViews.instanceColor.needsUpdate = true;
-  for (n = 0; n < 60; n++) {
+}
+
+function drawShots() {
+  for (let n = 0; n < 60; n++) {
     const shot = world.shots[n];
     shotViews.setMatrixAt(n, shot ? place(shot.x, 1.1, shot.z, Math.atan2(shot.dz, shot.dx)) : hide);
   }
   shotViews.instanceMatrix.needsUpdate = true;
+}
+
+function drawSparks(dt) {
   if (state === 'playing') {
     for (const spark of sparks) {
       spark.t += dt;
@@ -767,7 +778,7 @@ function draw(dt) {
     }
     sparks = sparks.filter(s => s.t < s.life);
   }
-  for (n = 0; n < 260; n++) {
+  for (let n = 0; n < 260; n++) {
     const spark = sparks[n];
     if (spark) {
       const k = spark.size * (1 - (spark.t / spark.life) * 0.7);
@@ -776,15 +787,20 @@ function draw(dt) {
     } else hood.setMatrixAt(n, hide);
   }
   hood.instanceMatrix.needsUpdate = hood.instanceColor.needsUpdate = true;
-  // A ring shows where you are, and an oval which car is yours.
+}
+
+// A ring shows where you are, and an oval which car is yours.
+function markMe(me, at) {
   const mine = me.car && CARS[me.car.kind];
   meMark.visible = !me.down;
   meMark.position.set(at.x, 0.06, at.z);
   meMark.rotation.y = -at.angle;
   meMark.scale.set(mine ? mine.long / 2 + 0.7 : 1, 1, mine ? mine.wide / 2 + 1 : 1);
   meMark.material.opacity = mine ? 0.5 : 0.9;
-  // Words and dials
-  // A red rim after a hit. It swells and fades slowly, so that many hits never flash.
+}
+
+// A red rim after a hit. It swells and fades slowly, so that many hits never flash.
+function showDials(dt, ease, me) {
   pain = Math.max(0, pain - dt * 0.7);
   painShown = ease(painShown, me.hp < 25 && !me.down ? Math.max(pain, 0.35) : pain, 6);
   $('pain').style.opacity = (painShown * 0.8).toFixed(2);
@@ -799,6 +815,10 @@ function draw(dt) {
     told = wanted(world);
     tell(say('wantedNow', { n: told }));
   }
+}
+
+// The small map: houses, what lies about, police, enemies, and the goals at its edge.
+function drawMap(at, goals) {
   const ink = $('map').getContext('2d');
   const k = 20 / TILE;
   ink.save();
@@ -831,6 +851,28 @@ function draw(dt) {
     ink.strokeRect(90 + x / r - 5, 90 + z / r - 5, 10, 10);
   }
   dot(at, PALETTE.accent, 5);
+}
+
+function draw(dt) {
+  if (!world) return;
+  hearStreet(state === 'playing' && !card);
+  const { me } = world;
+  const at = spotOf(world);
+  const fast = me.car ? speedOf(me.car) : 0;
+  document.body.classList.toggle('playing', state === 'playing');
+  const goals = drawTale(dt);
+  const ease = (a, b, k) => THREE.MathUtils.damp(a, b, k, dt);
+  followMe(me, ease, at, fast);
+  drawCars(dt);
+  drawFolk(me);
+  drawBlood();
+  drawCrates();
+  drawShots();
+  drawSparks(dt);
+  markMe(me, at);
+  // Words and dials
+  showDials(dt, ease, me);
+  drawMap(at, goals);
 }
 
 let tipNow = null;
