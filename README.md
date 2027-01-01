@@ -16,6 +16,8 @@ Ada Rusk drove an ambulance, until the night she was late. Now the payphones of 
 
 The [story](docs/STORY.md) and the [walkthrough](docs/WALKTHROUGH.md) give everything away. [TECHNICAL.md](docs/TECHNICAL.md) says how it is built.
 
+**[Play in the browser](https://lantern-row-games.github.io/long-odds/)**, with nothing to install. It needs a keyboard, a mouse or a gamepad. It opens behind a page for adults.
+
 ## Install
 
 ```bash
