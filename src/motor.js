@@ -25,8 +25,8 @@ export const hitWalls = (city, car) => cars.hitWalls(car, c => inWall(city, c));
 
 // Takes health off a car. With none left it catches fire; true when that has just happened.
 export function hurt(car, much) {
-  if (car.wreck || car.burning || much <= 0) return false;
-  car.hp = Math.max(0, car.hp - much);
+  if (car.wreck || car.burning) return false;
+  car.hp = Math.max(0, car.hp - Math.max(0, much));
   if (car.hp) return false;
   car.burning = FUSE;
   return true;

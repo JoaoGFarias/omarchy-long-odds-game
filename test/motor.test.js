@@ -30,6 +30,7 @@ test('houses and water stop a car', () => {
 test('harm grows, then fire, then a bang, once', () => {
   const car = M.newCar('runabout', 0, 0, 0);
   assert.equal(M.hurt(car, 0), false);
+  assert.deepEqual([M.hurt(car, -5), car.hp], [false, M.CARS[car.kind].hp]);
   assert.equal(M.hurt(car, 59), false);
   assert.equal(M.burn(car, 1), false);
   assert.equal(M.hurt(car, 5), true);

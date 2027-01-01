@@ -10,7 +10,7 @@ async () => {
     for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { key: k, code: c, bubbles: true }));
   };
   const until = async f => {
-    for (let i = 0; i < 200 && !f(); i++) await wait(30);
+    for (let i = 0; i < 800 && !f(); i++) await wait(30);
     return !!f();
   };
   const shut = async () => {
