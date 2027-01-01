@@ -1,6 +1,5 @@
 // The story to the metre and the tick: who counts as there, in time, too close or too far.
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, assert } from '../testlib/soft.js';
 import * as T from '../src/story.js';
 import { PAVEMENT, TILE, W, H, WATER, buildCity, crossing } from '../src/shared/city.js';
 import { newCar } from '../src/motor.js';

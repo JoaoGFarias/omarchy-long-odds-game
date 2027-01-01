@@ -1,6 +1,5 @@
 // The story: phones, jobs, respect, the odds and the endings. People and cars are put where a step wants them.
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, assert } from '../testlib/soft.js';
 import fs from 'node:fs';
 import * as T from '../src/story.js';
 import { PARK, PAVEMENT, ROAD, buildCity, tileAt } from '../src/shared/city.js';

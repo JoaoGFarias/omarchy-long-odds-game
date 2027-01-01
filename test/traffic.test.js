@@ -1,5 +1,4 @@
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, assert } from '../testlib/soft.js';
 import * as T from '../src/traffic.js';
 import * as C from '../src/shared/city.js';
 import * as M from '../src/motor.js';

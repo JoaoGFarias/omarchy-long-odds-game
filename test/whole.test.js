@@ -1,7 +1,6 @@
 // Recorded: the whole story played by the bot in testlib/bot.js, compared every ten seconds, so that any change to how
 // the city moves is noticed at once. If a change is meant, `npm run record` writes it anew: first look at what it prints.
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, assert } from '../testlib/soft.js';
 import fs from 'node:fs';
 import { playThrough } from '../testlib/bot.js';
 import { wanted } from '../src/world.js';
