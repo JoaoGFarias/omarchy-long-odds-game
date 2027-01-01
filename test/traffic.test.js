@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../src/traffic.js';
-import * as C from '../src/city.js';
+import * as C from '../src/shared/city.js';
 import * as M from '../src/motor.js';
 
 // Traffic on its own for some minutes: how far it gets, how hard it crashes, and whether anyone leaves the road.

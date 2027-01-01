@@ -17,9 +17,10 @@ import {
   nearestCrossing,
   onward,
   route,
+  inWall,
   tileAt,
-} from './city.js';
-import { CARS, ahead, burn, circles, collide, drive, harm, hitWalls, hurt, inWall, newCar, speedOf } from './motor.js';
+} from './shared/city.js';
+import { CARS, ahead, burn, circles, collide, drive, harm, hitWalls, hurt, newCar, speedOf } from './motor.js';
 import { GIRTH, LOOKS, dodge, doorstep, newPerson, scare, stroll, struck, tread, wound } from './crowd.js';
 import { driver, newDriver, towards } from './traffic.js';
 

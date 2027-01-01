@@ -1,7 +1,7 @@
 // Plays the story as a careful but clumsy person might: follows the arrow through the streets, in whatever is at hand.
 import * as S from '../src/world.js';
 import * as T from '../src/story.js';
-import * as C from '../src/city.js';
+import * as C from '../src/shared/city.js';
 import { ahead, speedOf } from '../src/motor.js';
 import { towards } from '../src/traffic.js';
 import { struck } from '../src/crowd.js';

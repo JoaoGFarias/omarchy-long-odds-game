@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../src/story.js';
-import { PAVEMENT, TILE, W, H, WATER, buildCity, crossing } from '../src/city.js';
+import { PAVEMENT, TILE, W, H, WATER, buildCity, crossing } from '../src/shared/city.js';
 import { newCar } from '../src/motor.js';
 import { newWorld } from '../src/world.js';
 

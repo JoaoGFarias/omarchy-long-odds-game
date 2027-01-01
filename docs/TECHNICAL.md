@@ -6,9 +6,9 @@
 
 | File | What it does |
 | --- | --- |
-| `src/city.js` | Vantry, made from a seed: streets, a river with bridges, blocks. Routes. Seeded dice |
-| `src/motor.js` | Cars: driving, walls, collisions, fire |
-| `src/crowd.js` | The people: strolling, fleeing, dodging, being hit |
+| `src/shared/city.js` | Vantry, made from a seed: streets, a river with bridges, blocks. Routes. Seeded dice |
+| `src/shared/motor.js`, `src/shared/crowd.js` | How cars drive, slide and crash, and how people walk, flee and get hit. The same in every game that has cars. `motor({...})` and `crowd({...})` take whatever a game wants different, a number or a whole step: never change the files themselves for one game |
+| `src/motor.js`, `src/crowd.js` | The cars and people of this game, and what it hands to the two above |
 | `src/traffic.js` | Drivers who keep their lane and stop at lights |
 | `src/world.js` | The living city: the player, weapons, the police, armed people, pickups, spray shops, money and odds. `tick` leaves what happened in `events` |
 | `src/story.js` | The twelve jobs as data, factions, easing, and `follow`, which moves a job on |

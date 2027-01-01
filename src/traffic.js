@@ -1,7 +1,7 @@
 // Drivers who keep to their lane, stop at lights and for whatever is in front of them, and choose their way at crossings.
 // No drawing in here. A driver is { car, from, way, next, wait, cruise, goal }: on the street from crossing `from` that way, then on by `next`.
 // build.mjs puts this file into index.html without the word `export`.
-import { WAYS, crossing, lane, onward } from './city.js';
+import { WAYS, crossing, lane, onward } from './shared/city.js';
 import { CARS, ahead, circles } from './motor.js';
 
 export const CRUISE = 10;

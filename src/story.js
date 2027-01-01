@@ -1,7 +1,7 @@
 // The Long Odds: phones, jobs, factions and the odds. No drawing in here. A job is a list of steps, and each step is data;
 // the words for it are in words.js, under j_<job> (its name), b_<job> (who says what) and s_<job><step> (what to do now).
 // build.mjs puts this file into index.html without the word `export`.
-import { PARK, PAVEMENT, ROAD, TILE, crossing, tileAt } from './city.js';
+import { PARK, PAVEMENT, ROAD, TILE, crossing, tileAt } from './shared/city.js';
 import { newCar, speedOf } from './motor.js';
 import { newPerson, scare } from './crowd.js';
 import { spotOf, wanted } from './world.js';
