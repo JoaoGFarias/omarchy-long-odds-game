@@ -2877,6 +2877,35 @@ function _sharpen(dt) {
   log('info', 'sharpness', share);
   fitPixels();
 }
+// Draws things between the last two steps of the rules. The steps come at a pace of their own, whatever the screen does, so
+// without this a fast thing moves by two steps in one picture and by three in the next, and seems to shake.
+// Several games share this file, so it is the same in all of them. A game never changes it: it hands `smooth` what it wants
+// different. `jump`: how far something may go in one step. Beyond that it was put somewhere else, and is there at once.
+function smooth(own) {
+  const s = {
+    jump: 2,
+    was: new WeakMap(),
+    // Call it right before a step, with everything that moves.
+    keep(things) {
+      for (const o of things) s.was.set(o, { x: o.x, y: o.y ?? 0, z: o.z, angle: o.angle ?? 0 });
+    },
+    // Where to draw something: the share k of the way from the last step to this one.
+    at(o, k) {
+      const now = { x: o.x, y: o.y ?? 0, z: o.z, angle: o.angle ?? 0 };
+      const a = s.was.get(o);
+      if (!a || Math.hypot(now.x - a.x, now.z - a.z) > s.jump) return now;
+      const turned = Math.atan2(Math.sin(now.angle - a.angle), Math.cos(now.angle - a.angle));
+      return {
+        x: a.x + (now.x - a.x) * k,
+        y: a.y + (now.y - a.y) * k,
+        z: a.z + (now.z - a.z) * k,
+        angle: a.angle + turned * k,
+      };
+    },
+    ...own,
+  };
+  return s;
+}
 // How cars move, crash and come off walls. No drawing in here. Metres, seconds and radians; angle 0 looks east, and angles
 // grow clockwise as seen from above. A car is { kind, x, z, angle, vx, vz, spin, wreck, ... }.
 // Several games share this file, so it is the same in all of them. A game never changes it: it hands `motor` what it wants
@@ -2893,7 +2922,9 @@ function motor(own) {
     crawl: 6, // it turns fully from this pace on
     stiff: 0.45, // how much less it turns at its top speed
     answers: 10, // how fast it follows the wheel
-    hand: { grip: 0.22, turn: 1.35 }, // what the handbrake makes of its grip and its turning
+    thrown: 4, // the same while a crash spins it round
+    tyres: 45, // the most they take off a slide, in metres a second each second
+    hand: { grip: 0.22, tyres: 0.6, turn: 1.35 }, // what the handbrake makes of its grip, its tyres and its turning
     walls: 1.25, // 1 stops dead at a wall, 2 comes back as fast as it came
     cars: 1.3, // the same between two cars
 
@@ -2902,9 +2933,15 @@ function motor(own) {
     ahead: car => car.vx * Math.cos(car.angle) + car.vz * Math.sin(car.angle),
     slide: car => car.vz * Math.cos(car.angle) - car.vx * Math.sin(car.angle),
 
-    // What is left of a slide after dt, and of the turning.
-    slip: (car, side, hand, dt) => side * Math.exp(-(hand ? m.spec(car).grip * m.hand.grip : m.spec(car).grip) * dt),
-    turn: (car, want, dt) => car.spin + (want - car.spin) * (1 - Math.exp(-m.answers * dt)),
+    // What is left of a slide after dt. Tyres can only hold so much: a car that is hit from the side goes on sliding.
+    slip(car, side, hand, dt) {
+      const part = hand ? m.hand.grip : 1;
+      const lost = Math.min(Math.abs(side) * (1 - Math.exp(-m.spec(car).grip * part * dt)), m.tyres * (hand ? m.hand.tyres : 1) * dt);
+      return side - Math.sign(side) * lost;
+    },
+    // And of its turning, which goes to what the wheel asks for. One that was thrown round faster than it can steer takes longer.
+    turn: (car, want, dt) =>
+      car.spin + (want - car.spin) * (1 - Math.exp(-(Math.abs(car.spin) > m.spec(car).turn ? m.thrown : m.answers) * dt)),
 
     // One step. gas -1..1 (against the way it goes, it brakes), steer -1..1, hand: the handbrake.
     drive(car, { gas = 0, steer = 0, hand = false }, dt) {
@@ -5202,6 +5239,7 @@ const PAINTS = ['red', 'blue', 'green', 'yellow', 'cyan', 'magenta', 'orange'].m
 );
 const CLOTHES = [mix(FG, PALETTE.blue, 0.5), mix(BG, FG, 0.35), mix(PALETTE.orange, FG, 0.2), mix(PALETTE.magenta, FG, 0.45)];
 const SKINS = ['#f0c8a4', '#d29b72', '#9a6545', '#5f3d2a'];
+const moves = smooth();
 let world = null;
 let town = null;
 let carViews = new Map();
@@ -5772,6 +5810,7 @@ function update(dt) {
     }
   }
   if (wasPressed('info')) urge(say('stands', { hp: Math.ceil(me.hp), n: world.money, w: wanted(world), todo: todo() }));
+  moves.keep([me, ...world.cars, ...world.people]);
   tick(
     world,
     me.car
@@ -5798,7 +5837,7 @@ function followMe(me, ease, at, fast) {
 }
 
 // Cars
-function drawCars(dt) {
+function drawCars(dt, k) {
   const here = new Set(world.cars);
   for (const [car, model] of carViews)
     if (!here.has(car)) {
@@ -5808,8 +5847,9 @@ function drawCars(dt) {
   world.cars.forEach((car, n) => {
     let model = carViews.get(car);
     if (!model) carViews.set(car, (model = carView(car, Math.floor(car.x * 7 + car.z * 3))));
-    model.position.set(car.x, 0, car.z);
-    model.rotation.y = -car.angle;
+    const at = moves.at(car, k);
+    model.position.set(at.x, 0, at.z);
+    model.rotation.y = -at.angle;
     if (car.coat && model.coat !== car.coat) {
       model.coat = car.coat;
       model.children[0].material = paints[(n + car.coat * 3) % 7];
@@ -5847,13 +5887,14 @@ function drawCars(dt) {
 }
 
 // People: shoulders, head, two arms, two legs and, for pensioners, a stick
-function drawFolk(me) {
+function drawFolk(me, k) {
   const all =
     me.car || (me.down && me.end === 'held')
       ? world.people
       : [
           {
             ...me,
+            ...moves.at(me, k),
             look: 9,
             state: me.down ? 'dead' : isHeld('left') || isHeld('right') || isHeld('up') || isHeld('down') ? 'flee' : 'stand',
             mine: true,
@@ -5861,13 +5902,15 @@ function drawFolk(me) {
           ...world.people,
         ];
   let n = 0;
+  let at;
   const part = (person, f, y, s, sx, sy, sz, color) => {
-    const cos = Math.cos(person.angle);
-    const sin = Math.sin(person.angle);
-    folk.setMatrixAt(n, place(person.x + cos * f - sin * s, y, person.z + sin * f + cos * s, person.angle, sx, sy, sz));
+    const cos = Math.cos(at.angle);
+    const sin = Math.sin(at.angle);
+    folk.setMatrixAt(n, place(at.x + cos * f - sin * s, y, at.z + sin * f + cos * s, at.angle, sx, sy, sz));
     folk.setColorAt(n++, color);
   };
   for (const person of all.slice(0, CROWD)) {
+    at = moves.at(person, k);
     const cloth = person.mine
       ? TINT_ME
       : person.cop
@@ -6036,18 +6079,19 @@ function drawMap(at, goals) {
   dot(at, PALETTE.accent, 5);
 }
 
-function draw(dt) {
+function draw(dt, rest = 0) {
   if (!world) return;
   hearStreet(state === 'playing' && !card);
   const { me } = world;
-  const at = spotOf(world);
+  const k = state === 'playing' ? rest : 1;
+  const at = moves.at(me.car ?? me, k);
   const fast = me.car ? speedOf(me.car) : 0;
   document.body.classList.toggle('playing', state === 'playing');
   const goals = drawTale(dt);
   const ease = (a, b, k) => THREE.MathUtils.damp(a, b, k, dt);
   followMe(me, ease, at, fast);
-  drawCars(dt);
-  drawFolk(me);
+  drawCars(dt, k);
+  drawFolk(me, k);
   drawBlood();
   drawCrates();
   drawShots();

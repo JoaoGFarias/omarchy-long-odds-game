@@ -19,6 +19,7 @@ const PAINTS = ['red', 'blue', 'green', 'yellow', 'cyan', 'magenta', 'orange'].m
 );
 const CLOTHES = [mix(FG, PALETTE.blue, 0.5), mix(BG, FG, 0.35), mix(PALETTE.orange, FG, 0.2), mix(PALETTE.magenta, FG, 0.45)];
 const SKINS = ['#f0c8a4', '#d29b72', '#9a6545', '#5f3d2a'];
+const moves = smooth();
 let world = null;
 let town = null;
 let carViews = new Map();
@@ -589,6 +590,7 @@ function update(dt) {
     }
   }
   if (wasPressed('info')) urge(say('stands', { hp: Math.ceil(me.hp), n: world.money, w: wanted(world), todo: todo() }));
+  moves.keep([me, ...world.cars, ...world.people]);
   tick(
     world,
     me.car
@@ -615,7 +617,7 @@ function followMe(me, ease, at, fast) {
 }
 
 // Cars
-function drawCars(dt) {
+function drawCars(dt, k) {
   const here = new Set(world.cars);
   for (const [car, model] of carViews)
     if (!here.has(car)) {
@@ -625,8 +627,9 @@ function drawCars(dt) {
   world.cars.forEach((car, n) => {
     let model = carViews.get(car);
     if (!model) carViews.set(car, (model = carView(car, Math.floor(car.x * 7 + car.z * 3))));
-    model.position.set(car.x, 0, car.z);
-    model.rotation.y = -car.angle;
+    const at = moves.at(car, k);
+    model.position.set(at.x, 0, at.z);
+    model.rotation.y = -at.angle;
     if (car.coat && model.coat !== car.coat) {
       model.coat = car.coat;
       model.children[0].material = paints[(n + car.coat * 3) % 7];
@@ -664,13 +667,14 @@ function drawCars(dt) {
 }
 
 // People: shoulders, head, two arms, two legs and, for pensioners, a stick
-function drawFolk(me) {
+function drawFolk(me, k) {
   const all =
     me.car || (me.down && me.end === 'held')
       ? world.people
       : [
           {
             ...me,
+            ...moves.at(me, k),
             look: 9,
             state: me.down ? 'dead' : isHeld('left') || isHeld('right') || isHeld('up') || isHeld('down') ? 'flee' : 'stand',
             mine: true,
@@ -678,13 +682,15 @@ function drawFolk(me) {
           ...world.people,
         ];
   let n = 0;
+  let at;
   const part = (person, f, y, s, sx, sy, sz, color) => {
-    const cos = Math.cos(person.angle);
-    const sin = Math.sin(person.angle);
-    folk.setMatrixAt(n, place(person.x + cos * f - sin * s, y, person.z + sin * f + cos * s, person.angle, sx, sy, sz));
+    const cos = Math.cos(at.angle);
+    const sin = Math.sin(at.angle);
+    folk.setMatrixAt(n, place(at.x + cos * f - sin * s, y, at.z + sin * f + cos * s, at.angle, sx, sy, sz));
     folk.setColorAt(n++, color);
   };
   for (const person of all.slice(0, CROWD)) {
+    at = moves.at(person, k);
     const cloth = person.mine
       ? TINT_ME
       : person.cop
@@ -853,18 +859,19 @@ function drawMap(at, goals) {
   dot(at, PALETTE.accent, 5);
 }
 
-function draw(dt) {
+function draw(dt, rest = 0) {
   if (!world) return;
   hearStreet(state === 'playing' && !card);
   const { me } = world;
-  const at = spotOf(world);
+  const k = state === 'playing' ? rest : 1;
+  const at = moves.at(me.car ?? me, k);
   const fast = me.car ? speedOf(me.car) : 0;
   document.body.classList.toggle('playing', state === 'playing');
   const goals = drawTale(dt);
   const ease = (a, b, k) => THREE.MathUtils.damp(a, b, k, dt);
   followMe(me, ease, at, fast);
-  drawCars(dt);
-  drawFolk(me);
+  drawCars(dt, k);
+  drawFolk(me, k);
   drawBlood();
   drawCrates();
   drawShots();
