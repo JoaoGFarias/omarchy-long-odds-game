@@ -56,7 +56,8 @@ One HTML file drawn with three.js, with nothing to download. It follows your Oma
 - English, Portuguese, Spanish, French, German and Chinese (Simplified). It follows your system, or choose in the options. The translations were made by an AI and no native speaker has checked them yet, so corrections are welcome.
 - Playable by keyboard alone or with a gamepad.
 - Jobs, messages and the state of things are read out by screen readers, but moving through the city needs sight. Nobody has tested it with a real screen reader.
-- What you hear you can also see: a ringing phone, hits, the last seconds of a clock, the police, the radio.
+- What you hear you can also see: a ringing phone, hits, the last seconds of a clock, the police and how hard they look for you, the radio.
+- Volumes in the options, each down to off: everything, effects, surroundings, voices, music.
 - Options (O) for less movement and no glow. Less movement is the default if your system asks for it. Text colours are adjusted where a theme would make them hard to read.
 - If something goes wrong, the options have a log to look at or save. It stays on your computer, and leaves out file paths.
 

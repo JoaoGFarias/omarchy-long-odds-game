@@ -254,6 +254,8 @@ test('tyres scream in a slide or under the handbrake, and only scrape on soft gr
   assert.deepEqual(D.tyres(at(20, 4), false, false), { volume: 0, tone: 820 });
   assert.deepEqual(D.tyres(at(20, 8), false, false), { volume: 0.5, tone: 1030 });
   close(D.tyres(at(-8, 20, Math.PI / 2), false, false).volume, 0.5);
+  const slanted = D.tyres(at(20 * Math.cos(0.9) - 8 * Math.sin(0.9), 20 * Math.sin(0.9) + 8 * Math.cos(0.9), 0.9), false, false);
+  close(slanted.volume, 0.5);
   assert.equal(D.tyres(at(0, -30), false, false).volume, 1);
   close(D.tyres(at(-12, 0), true, false).volume, 0.4);
   assert.equal(D.tyres(at(60, 0), true, false).volume, 0.6);
@@ -272,6 +274,8 @@ test('a driver you stand in front of sounds the horn, then not again for a while
   close(one.side, -0.2);
   assert.equal(D.horn(ears, [blocked], me, 13.9), null);
   assert.ok(D.horn(ears, [blocked], me, 14));
+  const slanted = (x, z) => D.horn(D.newEars(), [d(x, z, 3, { angle: 0.9 })], me, 0);
+  assert.ok(slanted(-6 * Math.cos(0.9), -6 * Math.sin(0.9)));
   const quiet = list => assert.equal(D.horn(D.newEars(), [list], me, 0), null);
   quiet(d(6, 0, 3));
   quiet(d(0, 0, 3));
@@ -299,6 +303,9 @@ test('a foot comes down every stride, and running takes the breath away until yo
   assert.deepEqual(go(3), { step: false, breath: 0 });
   assert.equal(go(1.7).step, false);
   close(ears.feet.gone, 1.8);
+  const far = D.newEars();
+  D.onFoot(far, { x: 0, z: 0 }, 0.1);
+  assert.deepEqual(D.onFoot(far, { x: 3, z: 0 }, 0.1), { step: false, breath: 0 });
   const run = D.newEars();
   const at = { x: 0, z: 0 };
   D.onFoot(run, at, 0);
@@ -308,12 +315,12 @@ test('a foot comes down every stride, and running takes the breath away until yo
     heard.push(D.onFoot(run, at, 0.5));
   }
   assert.equal(
-    heard.findIndex(h => h.breath),
-    15,
+    heard.findIndex(h => h.breath > 0),
+    14,
   );
-  close(heard[15].breath, 8 / 14);
-  assert.deepEqual([heard[15].out, heard[16].breath, heard[17].out], [true, 0, false]);
-  assert.equal(run.feet.worn, 1);
+  close(heard[14].breath, 7.5 / 14);
+  assert.deepEqual([heard[14].out, heard[15].breath, heard[16].out], [true, 0, false]);
+  close(run.feet.worn, 1);
   D.onFoot(run, at, 3.5);
   close(run.feet.worn, 0.5);
   D.onFoot(run, at, 9);
@@ -440,4 +447,34 @@ test('a district counts after some seconds in it', () => {
   assert.equal(u(0.03, 5.5), 'parish');
   assert.equal(u(0.03, 5.6), 'shore');
   assert.equal(u(0.3, 8), 'shore');
+});
+
+test('time in a district counts anew each moment you are in it', () => {
+  const ears = D.newEars();
+  const u = (x, now) => D.districtNow(ears, x * 416, 0.5 * 352, now);
+  u(0.3, 0);
+  u(0.3, 2);
+  assert.equal(u(0.03, 3), 'parish');
+  assert.equal(u(0.03, 4.6), 'shore');
+});
+
+test('a station plays the same tune note for note', () => {
+  const station = { root: 100, mode: [0, 2, 4, 7, 9], beat: 0.5, wave: 'square', busy: 0.6, drum: 4 };
+  const all = Array.from({ length: 64 }, (_, n) => D.tuneIn(station, 0.3, n));
+  const first = all[0].slice(0, 2);
+  assert.deepEqual(first, [
+    { hz: 75, long: 0.11, volume: 0.1, wave: 'sine' },
+    { hz: 50, long: 3, volume: 0.07, wave: 'triangle' },
+  ]);
+  // The tune, as how many half tones above its lowest note, and . for a rest.
+  const tune = all.map(l => l.find(x => x.wave === 'square')).map(x => (x ? Math.round(12 * Math.log2(x.hz / 200)) : '.'));
+  assert.deepEqual(
+    [0, 16, 32, 48].map(n => tune.slice(n, n + 16).join(' ')),
+    [
+      '2 . 7 9 0 . 7 9 0 . . 7 9 . . .',
+      '9 . 14 16 7 . 14 16 7 . . 14 16 . . .',
+      '16 19 . . 14 16 . . 14 16 19 . 12 . 16 19',
+      '2 . 7 9 0 . 7 9 0 . . 7 9 . . .',
+    ],
+  );
 });

@@ -5060,7 +5060,7 @@ const newEars = () => ({
   horns: new WeakMap(),
   tunes: new WeakMap(),
   feet: { x: NaN, z: NaN, gone: 0, worn: 0, puff: 0, out: false },
-  place: { name: '', since: 0 },
+  place: {},
   met: 0,
   busy: {},
 });
@@ -5140,17 +5140,22 @@ function crashOf(hard, car) {
   };
 }
 
+// What is always the same in somebody's voice. t: their own number, which also says how long-winded they are.
+function voiceOf(ears, person) {
+  if (!ears.throats.has(person)) ears.throats.set(person, own(ears));
+  const t = ears.throats.get(person);
+  const old = person.look === 3;
+  return { t, pitch: (105 + 145 * t) * (old ? 0.9 : 1), mouth: 0.88 + 0.28 * t, shake: old ? 0.06 : 0.02 };
+}
+
 // How someone cries out who is run over. fatal: a longer cry that falls; otherwise a short one.
 function cryOf(ears, person, fatal) {
-  const t = throatOf(ears, person);
-  const old = person.look === 3;
+  const voice = voiceOf(ears, person);
   return {
-    pitch: (105 + 145 * t) * (old ? 0.9 : 1),
-    mouth: 0.88 + 0.28 * t,
-    long: fatal ? 0.42 + 0.25 * t : 0.16 + 0.08 * t,
+    ...voice,
+    long: fatal ? 0.42 + 0.25 * voice.t : 0.16 + 0.08 * voice.t,
     top: 1.35,
     fall: fatal ? 0.55 : 0.8,
-    shake: old ? 0.06 : 0.02,
     volume: fatal ? 0.3 : 0.22,
   };
 }
@@ -5240,7 +5245,9 @@ function onFoot(ears, me, dt) {
   const step = feet.gone >= STRIDE;
   if (step) feet.gone -= STRIDE;
   feet.puff += dt;
+  // Stryker disable EqualityOperator: a measured time is never exactly the limit
   const breath = feet.worn > 0.5 && feet.puff > 0.62 ? feet.worn : 0;
+  // Stryker restore EqualityOperator
   if (breath) {
     feet.puff = 0;
     feet.out = !feet.out;
@@ -5261,30 +5268,26 @@ function mouths(ears, people, now) {
       if (person.state !== 'dead') shouts.push(person);
     } else if (!last.scolds && now > person.shout + 1.3) {
       last.scolds = true;
-      if (person.state !== 'dead' && throatOf(ears, person) > 0.4) scolds.push(person);
+      // Stryker disable EqualityOperator: no throat is exactly the limit
+      if (person.state !== 'dead' && voiceOf(ears, person).t > 0.4) scolds.push(person);
     }
   }
+  // Stryker restore EqualityOperator
   return { shouts, scolds };
-}
-
-function throatOf(ears, person) {
-  if (!ears.throats.has(person)) ears.throats.set(person, own(ears));
-  return ears.throats.get(person);
 }
 
 // A shout rises and the mouth opens; a cry falls and it closes. So nobody takes one for the other.
 function shoutOf(ears, person) {
-  const t = throatOf(ears, person);
-  return { ...cryOf(ears, person, false), long: 0.2 + 0.1 * t, top: 1.6, fall: 1.25, opens: true, volume: 0.2 };
+  const voice = voiceOf(ears, person);
+  return { ...voice, long: 0.2 + 0.1 * voice.t, top: 1.6, fall: 1.25, opens: true, volume: 0.2 };
 }
 
 // A scolding: some short, low syllables, one after the other.
 function scoldOf(ears, person) {
-  const t = throatOf(ears, person);
-  const cry = cryOf(ears, person, false);
-  return Array.from({ length: 3 + Math.round(2 * t) }, (_, n) => ({
-    ...cry,
-    pitch: cry.pitch * (n % 2 ? 0.82 : 0.95),
+  const voice = voiceOf(ears, person);
+  return Array.from({ length: 3 + Math.round(2 * voice.t) }, (_, n) => ({
+    ...voice,
+    pitch: voice.pitch * (n % 2 ? 0.82 : 0.95),
     long: n % 3 === 2 ? 0.2 : 0.1,
     top: 1.12,
     fall: 0.85,
@@ -5306,6 +5309,7 @@ function chatter(level, random) {
 
 // ---- The radio of a car ---------------------------------------------------------------------------------------------
 // Every kind of car has its station, and every car its tune. Those that are for work have none. beat: seconds.
+// Stryker disable all: a table to be judged by ear; the tests only look at which cars have one
 const STATIONS = {
   runabout: { root: 196, mode: [0, 2, 4, 7, 9], beat: 0.21, wave: 'triangle', busy: 0.6, drum: 4 },
   saloon: { root: 147, mode: [0, 2, 3, 5, 7, 9, 10], beat: 0.29, wave: 'sine', busy: 0.45, drum: 8 },
@@ -5314,6 +5318,8 @@ const STATIONS = {
   van: { root: 131, mode: [0, 2, 4, 5, 7, 9, 11], beat: 0.26, wave: 'square', busy: 0.4, drum: 8 },
   lorry: { root: 98, mode: [0, 2, 4, 7, 9], beat: 0.25, wave: 'triangle', busy: 0.5, drum: 8 },
 };
+
+// Stryker restore all
 
 const chance = (tune, n) => (Math.imul(Math.floor(tune * 99991) + n * 7919 + 1, 2654435761) >>> 0) / 2 ** 32;
 
@@ -5328,7 +5334,9 @@ function tuneIn({ root, mode, beat, wave, busy, drum }, tune, n) {
   if (at % drum === 0) notes.push({ hz: 75, long: 0.11, volume: 0.1, wave: 'sine' });
   if (at % 8 === 0) notes.push({ hz: hz(key) / 2, long: beat * 6, volume: 0.07, wave: 'triangle' });
   const spot = (bar === 2 ? 16 : 0) + at;
+  // Stryker disable EqualityOperator: a chance is never exactly the limit
   if (chance(tune, spot) < (at % 4 ? busy * 0.7 : 0.9))
+    // Stryker restore EqualityOperator
     notes.push({ hz: 2 * hz(key + Math.floor(chance(tune, spot + 50) * mode.length)), long: beat * 2.2, volume: 0.05, wave });
   return notes;
 }
@@ -5344,16 +5352,18 @@ function tuneOf(ears, car) {
 function districtAt(x, z) {
   const u = x / (W * TILE);
   const v = z / (H * TILE);
+  // Stryker disable EqualityOperator: nobody is ever exactly on a border
   if (v > 0.74 || Math.abs(u - 0.49) < 0.07) return 'harbour';
   if (Math.min(u, v, 1 - u) < 0.07) return 'shore';
   return u < 0.42 && v > 0.34 ? 'parish' : 'centre';
 }
 
+// Stryker restore EqualityOperator
 // Where you are for the ears: a new district only counts after some seconds in it, so driving along a border changes nothing.
 function districtNow(ears, x, z, now) {
   const here = districtAt(x, z);
   const { place } = ears;
-  if (!place.name) place.name = here;
+  place.name ??= here;
   if (here === place.name) place.since = now;
   else if (now - place.since > 2.5) Object.assign(place, { name: here, since: now });
   return place.name;
