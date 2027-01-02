@@ -185,9 +185,259 @@ test('who made a noise is whoever is closest to it, if anybody is close', () => 
 });
 
 test('the volumes start where the choice for the street was', () => {
-  const full = { effects: 5, voices: 5 };
-  assert.deepEqual(D.startVolumes('full'), full);
-  assert.deepEqual(D.startVolumes('junk'), full);
-  assert.deepEqual(D.startVolumes('quiet'), { effects: 3, voices: 3 });
-  assert.deepEqual(D.startVolumes('off'), { effects: 1, voices: 0 });
+  const all = n => ({ effects: n, surroundings: n, voices: n, music: n });
+  assert.deepEqual(D.startVolumes('full'), all(5));
+  assert.deepEqual(D.startVolumes('junk'), all(5));
+  assert.deepEqual(D.startVolumes('quiet'), all(3));
+  assert.deepEqual(D.startVolumes('off'), { ...all(0), effects: 1 });
+});
+
+const AWAY = { kind: 'police', vx: 0, vz: 0, angle: 0 };
+test('only police cars on the hunt, with somebody in them, sound their siren', () => {
+  const on = { car: { wreck: false } };
+  const list = [on, { car: { wreck: true } }, { car: {}, out: {} }, { car: {}, leave: true }];
+  assert.deepEqual(D.hunters(list, 2), [on.car]);
+  assert.deepEqual(D.hunters(list, 0), []);
+});
+
+test('a siren goes up and down, louder and brighter when near, fast when very near', () => {
+  const ears = D.newEars();
+  const c = { ...AWAY, x: 55, z: 0 };
+  const hear = (dt, at = HERE) => D.sirens(ears, [c], at, dt)[0];
+  const first = hear(0);
+  close(first.volume, 0.5 * 0.25);
+  close(first.tone, 500 + 3500 * 0.25);
+  assert.equal(first.side, 0.8);
+  assert.equal(first.car, c);
+  const low = 600 + 90 * 0.618034;
+  close(first.pitch, low, 1e-4);
+  const round = 3.4 + 0.618034;
+  close(hear(round / 4).pitch, low * 1.4, 1e-3);
+  close(hear(round / 4).pitch, low * 1.8, 1e-3);
+  close(hear(round / 4).pitch, low * 1.4, 1e-3);
+  close(hear(round / 4).pitch, low, 1e-2);
+  c.x = 28;
+  close(hear(round / 4).pitch, low * 1.4, 1e-2);
+  c.x = 27.9;
+  close(hear(0.45 / 4).pitch, low * 1.8, 1e-2);
+  c.x = 110;
+  assert.equal(hear(0), undefined);
+});
+
+test('a siren is higher while it comes nearer, whoever of the two moves, and lower as it goes away', () => {
+  const pitch = (car, at) => D.sirens(D.newEars(), [{ ...AWAY, ...car }], at, 0)[0].pitch / (600 + 90 * 0.618034);
+  close(pitch({ x: 30, z: 40, vx: -3, vz: -4 }, HERE), 1 + 5 / 343, 1e-6);
+  close(pitch({ x: 30, z: 40, vx: 3, vz: 4 }, { x: 0, z: 0, vx: 0, vz: 0 }), 1 - 5 / 343, 1e-6);
+  close(pitch({ x: 30, z: 40 }, { x: 0, z: 0, vx: 3, vz: 4 }), 1 + 5 / 343, 1e-6);
+  close(pitch({ x: 7, z: 9, vx: 5 }, { x: 7, z: 9 }), 1);
+});
+
+test('at most three sirens, the nearest, each with its own pitch, together not too loud, and who is gone is forgotten', () => {
+  const ears = D.newEars();
+  const cars = [60, 10, 80, 30, 50].map(x => ({ ...AWAY, x, z: 0 }));
+  const list = D.sirens(ears, cars, HERE, 0);
+  assert.deepEqual(
+    list.map(e => e.car.x),
+    [10, 30, 50],
+  );
+  const raw = [10, 30, 50].map(x => 0.5 * (1 - x / 110) ** 2);
+  const sum = raw[0] + raw[1] + raw[2];
+  list.forEach((e, i) => close(e.volume, (raw[i] * 0.7) / sum));
+  assert.equal(new Set(list.map(e => e.pitch)).size, 3);
+  assert.equal(ears.sirens.size, 5);
+  D.sirens(ears, cars.slice(1, 2), HERE, 0);
+  assert.deepEqual([...ears.sirens.keys()], [cars[1]]);
+});
+
+test('tyres scream in a slide or under the handbrake, and only scrape on soft ground', () => {
+  const at = (vx, vz, angle = 0) => ({ vx, vz, angle });
+  assert.deepEqual(D.tyres(at(20, 4), false, false), { volume: 0, tone: 820 });
+  assert.deepEqual(D.tyres(at(20, 8), false, false), { volume: 0.5, tone: 1030 });
+  close(D.tyres(at(-8, 20, Math.PI / 2), false, false).volume, 0.5);
+  assert.equal(D.tyres(at(0, -30), false, false).volume, 1);
+  close(D.tyres(at(-12, 0), true, false).volume, 0.4);
+  assert.equal(D.tyres(at(60, 0), true, false).volume, 0.6);
+  assert.equal(D.tyres(at(3, 12), true, false).volume, 1);
+  assert.deepEqual(D.tyres(at(0, 8), false, true), { volume: 0.25, tone: 320 });
+});
+
+test('a driver you stand in front of sounds the horn, then not again for a while', () => {
+  const ears = D.newEars();
+  const d = (x, z, wait, more = {}) => ({ car: { kind: 'taxi', x, z, angle: 0, ...more }, wait });
+  const me = { x: 0, z: 0 };
+  const blocked = d(-6, 0, 3);
+  const one = D.horn(ears, [d(-6, 0, 2), blocked], me, 10);
+  close(one.pitch, 7.2 * 47);
+  close(one.volume, 0.14 * (1 - 6 / 48) ** 2);
+  close(one.side, -0.2);
+  assert.equal(D.horn(ears, [blocked], me, 13.9), null);
+  assert.ok(D.horn(ears, [blocked], me, 14));
+  const quiet = list => assert.equal(D.horn(D.newEars(), [list], me, 0), null);
+  quiet(d(6, 0, 3));
+  quiet(d(0, 0, 3));
+  quiet(d(-12, 0, 3));
+  quiet(d(-6, 3, 3));
+  quiet(d(-6, -3, 3));
+  const turned = D.horn(D.newEars(), [d(2, -6, 3, { angle: Math.PI / 2 })], me, 0);
+  assert.ok(turned);
+  quiet(d(2, -6, 3, { angle: -Math.PI / 2 }));
+});
+
+test('a foot comes down every stride, and running takes the breath away until you rest', () => {
+  const ears = D.newEars();
+  const me = { x: 0, z: 0 };
+  const go = (by, dt = 0.05) => {
+    me.x += by;
+    return D.onFoot(ears, me, dt);
+  };
+  assert.deepEqual(go(0), { step: false, breath: 0 });
+  assert.equal(go(1).step, false);
+  assert.equal(go(0.9).step, true);
+  assert.equal(go(1).step, false);
+  me.z += 1;
+  assert.equal(go(0).step, true);
+  assert.deepEqual(go(3), { step: false, breath: 0 });
+  assert.equal(go(1.7).step, false);
+  close(ears.feet.gone, 1.8);
+  const run = D.newEars();
+  const at = { x: 0, z: 0 };
+  D.onFoot(run, at, 0);
+  const heard = [];
+  for (let n = 1; n <= 28; n++) {
+    at.x += 1;
+    heard.push(D.onFoot(run, at, 0.5));
+  }
+  assert.equal(
+    heard.findIndex(h => h.breath),
+    15,
+  );
+  close(heard[15].breath, 8 / 14);
+  assert.deepEqual([heard[15].out, heard[16].breath, heard[17].out], [true, 0, false]);
+  assert.equal(run.feet.worn, 1);
+  D.onFoot(run, at, 3.5);
+  close(run.feet.worn, 0.5);
+  D.onFoot(run, at, 9);
+  assert.equal(run.feet.worn, 0);
+});
+
+test('who jumps aside shouts once, and some scold when the car is past', () => {
+  const ears = D.newEars();
+  const a = { look: 0, state: 'flee', shout: 5 };
+  const b = { look: 0, state: 'flee' };
+  const c = { look: 0, state: 'flee', shout: 5 };
+  const dead = { look: 0, state: 'dead', shout: 5 };
+  const all = [a, b, c, dead];
+  assert.deepEqual(D.mouths(ears, all, 5), { shouts: [a, c], scolds: [] });
+  D.shoutOf(ears, a); // 0.618
+  D.shoutOf(ears, c); // 0.236: has nothing more to say
+  D.shoutOf(ears, dead); // 0.854
+  assert.deepEqual(D.mouths(ears, all, 6.3), { shouts: [], scolds: [] });
+  assert.deepEqual(D.mouths(ears, all, 6.4), { shouts: [], scolds: [a] });
+  assert.deepEqual(D.mouths(ears, all, 6.5), { shouts: [], scolds: [] });
+  a.shout = 9;
+  assert.deepEqual(D.mouths(ears, all, 9), { shouts: [a], scolds: [] });
+  assert.deepEqual(D.mouths(ears, all, 11), { shouts: [], scolds: [a] });
+});
+
+test('a shout rises and opens, a scolding is some low syllables, in the voice of whoever it is', () => {
+  const ears = D.newEars();
+  const a = { look: 0 };
+  const t = 0.618034;
+  const cry = D.cryOf(ears, a, false);
+  const shout = D.shoutOf(ears, a);
+  close(shout.long, 0.2 + 0.1 * t);
+  assert.deepEqual([shout.pitch, shout.top, shout.fall, shout.opens, shout.volume], [cry.pitch, 1.6, 1.25, true, 0.2]);
+  assert.deepEqual([cry.top, cry.opens], [1.35, undefined]);
+  const words = D.scoldOf(ears, a);
+  assert.equal(words.length, 4);
+  close(words[1].pitch, cry.pitch * 0.82);
+  close(words[2].pitch, cry.pitch * 0.95);
+  assert.deepEqual(
+    words.map(w => [w.long, w.opens]),
+    [
+      [0.1, true],
+      [0.1, false],
+      [0.2, true],
+      [0.1, false],
+    ],
+  );
+  close(words[3].wait, 0.51);
+  assert.deepEqual([words[0].top, words[0].fall, words[0].volume, words[0].mouth], [1.12, 0.85, 0.13, cry.mouth]);
+});
+
+test('the police radio says more the harder they look for you, piece after piece', () => {
+  const list = D.chatter(2, () => 0.5);
+  assert.equal(list.length, 5);
+  close(list[0].wait, 0.07);
+  close(list[0].long, 0.105);
+  close(list[0].tone, 1350);
+  close(list[1].wait, 0.07 + 0.105 + 0.045);
+  close(list[4].wait, 0.07 + 4 * 0.15);
+});
+
+test('each kind of car has its station, but not those for work, and every car its own tune', () => {
+  assert.deepEqual(
+    Object.keys(CARS).filter(k => !D.STATIONS[k]),
+    ['ambulance', 'police'],
+  );
+  const ears = D.newEars();
+  const a = {};
+  const b = {};
+  assert.equal(D.tuneOf(ears, a), D.tuneOf(ears, a));
+  assert.notEqual(D.tuneOf(ears, a), D.tuneOf(ears, b));
+  const song = (tune, kind = 'saloon') => Array.from({ length: 64 }, (_, n) => D.tuneIn(D.STATIONS[kind], tune, n));
+  const notes = song(0.3);
+  assert.deepEqual(song(0.3), notes);
+  assert.notDeepEqual(song(0.7), notes);
+  assert.deepEqual(D.tuneIn(D.STATIONS.saloon, 0.3, 70), notes[6]);
+  const beats = notes.map(l => l.filter(x => x.hz === 75).length);
+  assert.deepEqual(
+    beats,
+    beats.map((_, n) => (n % 8 ? 0 : 1)),
+  );
+  const low = notes.map(l => l.filter(x => x.volume === 0.07));
+  assert.deepEqual(
+    low.map(l => l.length),
+    low.map((_, n) => (n % 8 ? 0 : 1)),
+  );
+  const fifth = k => (147 / 2) * 2 ** (k / 12);
+  [0, 5, 7, 0].forEach((k, bar) => close(low[bar * 16][0].hz, fifth(k)));
+  close(low[0][0].long, 0.29 * 6);
+  const tune = notes.map(l => l.filter(x => x.volume === 0.05));
+  assert.deepEqual(
+    tune[0].map(x => x.wave),
+    tune[0].map(() => 'sine'),
+  );
+  const rests = from => tune.slice(from, from + 16).map(l => l.length);
+  assert.deepEqual(rests(0), rests(16));
+  assert.deepEqual(rests(0), rests(48));
+  assert.notDeepEqual(rests(0), rests(32));
+  assert.ok(tune.flat().every(x => x.hz >= 293 && x.hz < 1200 && Math.abs(x.long - 0.638) < 1e-9));
+});
+
+test('the districts: docks by the river and in the south, the sea all round, the parish in the west', () => {
+  const at = (u, v) => D.districtAt(u * 416, v * 352);
+  assert.equal(at(0.2, 0.8), 'harbour');
+  assert.equal(at(0.01, 0.8), 'harbour');
+  assert.equal(at(0.49, 0.3), 'harbour');
+  assert.equal(at(0.43, 0.3), 'harbour');
+  assert.equal(at(0.55, 0.3), 'harbour');
+  assert.equal(at(0.03, 0.5), 'shore');
+  assert.equal(at(0.97, 0.5), 'shore');
+  assert.equal(at(0.3, 0.03), 'shore');
+  assert.equal(at(0.3, 0.5), 'parish');
+  assert.equal(at(0.3, 0.2), 'centre');
+  assert.equal(at(0.7, 0.5), 'centre');
+});
+
+test('a district counts after some seconds in it', () => {
+  const ears = D.newEars();
+  const u = (x, now) => D.districtNow(ears, x * 416, 0.5 * 352, now);
+  assert.equal(u(0.3, 0), 'parish');
+  assert.equal(u(0.03, 1), 'parish');
+  assert.equal(u(0.03, 2.5), 'parish');
+  assert.equal(u(0.3, 3), 'parish');
+  assert.equal(u(0.03, 5.5), 'parish');
+  assert.equal(u(0.03, 5.6), 'shore');
+  assert.equal(u(0.3, 8), 'shore');
 });

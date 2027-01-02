@@ -238,7 +238,7 @@ function showTale(event) {
   if (event.what === 'spray') {
     herald(say('sprayed'), 3);
     tell(say('sprayed'));
-    noise(0.6, 0.25, 5000);
+    spraySound();
   }
   if (event.what === 'failed') {
     log('info', 'failed', { id: event.id, why: event.why });

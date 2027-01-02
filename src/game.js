@@ -449,6 +449,8 @@ function resized() {
 
 function reset() {
   endScene();
+  ears = newEars();
+  if (_audio) makePlaces(true);
   world = newWorld(TOWN);
   if (!FIXED_SEED) world.roll = dice(1 + Math.floor(random() * 1e9));
   openTale();
@@ -526,7 +528,7 @@ function show_(event) {
     if (event.mine && !calm()) shake = Math.min(0.6, event.hard / 40);
   }
   if (event.what === 'shot') {
-    noise(event.gun === 'scatter' ? 0.2 : 0.07, 0.3 * volume, event.gun === 'scatter' ? 700 : 1600);
+    gunSound(event, volume);
   }
   if (event.what === 'blast') {
     rings.push({ x: event.x, z: event.z, t: 0 });
@@ -542,9 +544,14 @@ function show_(event) {
   if (event.what === 'in') {
     herald(say(event.kind));
     tell(say(event.kind));
-    sound(180, 0.08, 'square', 120, 0.08);
+    doorSound(true);
   }
-  if (event.what === 'out' || event.what === 'thrown') sound(150, 0.07, 'square', 100, 0.07);
+  if (event.what === 'out') doorSound(false);
+  if (event.what === 'thrown') {
+    const driver_ = closest(world.people, event, 3);
+    if (driver_) speak(driver_, 'shout', [shoutOf(ears, driver_)]);
+  }
+  if (event.what === 'fire') noise(0.9, 0.22 * volume, 800);
   if (event.what === 'crate') {
     herald(say(event.kind));
     tell(say(event.kind));
@@ -577,7 +584,7 @@ function update(dt) {
   if (wasPressed('door')) {
     if (phone()) startJob(world, tale, spots);
     else if (!me.down && !door(world)) {
-      sound(140, 0.06, 'triangle', 100, 0.1);
+      lockedSound();
       const why = say(!me.car ? 'noCar' : speedOf(me.car) > 9 ? 'tooFast' : 'noRoom');
       herald(why);
       urge(why);
@@ -826,6 +833,7 @@ function showDials(dt, ease, me) {
   tip_(state !== 'playing' || card ? '' : phone() ? 'tipPhone' : wheelTip() || (by ? 'tipDoor' : ''));
   if (wanted(world) !== told) {
     told = wanted(world);
+    if (state === 'playing') policeSound(told);
     tell(say('wantedNow', { n: told }));
   }
 }
@@ -868,7 +876,10 @@ function drawMap(at, goals) {
 
 function draw(dt, rest = 0) {
   if (!world) return;
-  hearStreet(state === 'playing' && !card);
+  const live = state === 'playing' && !card;
+  hearStreet(live);
+  playRadio(live);
+  cityPlace(dt, live);
   const { me } = world;
   const k = state === 'playing' ? rest : 1;
   const at = moves.at(me.car ?? me, k);
