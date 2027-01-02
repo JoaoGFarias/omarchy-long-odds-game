@@ -183,3 +183,11 @@ test('who made a noise is whoever is closest to it, if anybody is close', () => 
   assert.equal(D.closest([], HERE, 6), null);
   assert.equal(D.closest([{ x: 0, z: 9 }], { x: 0, z: 10 }, 3).z, 9);
 });
+
+test('the volumes start where the choice for the street was', () => {
+  const full = { effects: 5, voices: 5 };
+  assert.deepEqual(D.startVolumes('full'), full);
+  assert.deepEqual(D.startVolumes('junk'), full);
+  assert.deepEqual(D.startVolumes('quiet'), { effects: 3, voices: 3 });
+  assert.deepEqual(D.startVolumes('off'), { effects: 1, voices: 0 });
+});

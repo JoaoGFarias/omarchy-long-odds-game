@@ -1,21 +1,10 @@
 // ---- Street sounds: engines, crashes and voices, from the numbers in din.js ---------------------------------------
-const STREET = ['full', 'quiet', 'off'];
-let street = STREET.includes(saved.get('street', 'full')) ? saved.get('street', 'full') : 'full';
+// Before version 1.2 there was one choice for the street, kept as `street`. It says where the volumes start.
+const SOUND_KINDS = startVolumes(saved.get('street', 'full'));
+const SOUND_SAMPLES = { voices: () => throat(cryOf(ears, {}, false), 1, 0) };
 let ears = newEars();
 let motors = null;
 let lastHeard = 0;
-const streetGain = () => (_muted ? 0 : { full: 1, quiet: 0.4, off: 0 }[street]);
-function gameOptions(add) {
-  add(
-    say('optStreet'),
-    STREET.map(s => say(`street_${s}`)),
-    STREET.indexOf(street),
-    n => {
-      street = STREET[n];
-      saved.set('street', street);
-    },
-  );
-}
 
 function voice() {
   const a = _audio;
@@ -74,7 +63,7 @@ function hearStreet(on) {
     motors.bus.connect(speakers());
     motors.voices = Array.from({ length: VOICES }, voice);
   }
-  const loud = on ? streetGain() * 0.17 : 0;
+  const loud = on ? 0.17 : 0;
   if (loud !== motors.loud) {
     motors.loud = loud;
     motors.bus.gain.setTargetAtTime(loud, now, 0.12);
@@ -103,7 +92,7 @@ function hearStreet(on) {
 }
 
 // One sound that rises at once and dies away, from the side where it happened.
-function strike(volume, long, side, make) {
+function strike(volume, long, side, make, kind = 'effects') {
   const t = _audio.currentTime;
   const gain = _audio.createGain();
   const pan = _audio.createStereoPanner();
@@ -111,13 +100,13 @@ function strike(volume, long, side, make) {
   gain.gain.linearRampToValueAtTime(volume, t + 0.004);
   gain.gain.exponentialRampToValueAtTime(0.0001, t + long);
   pan.pan.value = side;
-  gain.connect(pan).connect(speakers());
+  gain.connect(pan).connect(speakers(kind));
   make(t, gain, t + long);
 }
 
-const canHear = () => !_muted && street !== 'off' && _audio?.state === 'running';
+const canHear = () => !_muted && _audio?.state === 'running';
 function crashSound(event) {
-  const near = nearness(event, spotOf(world)) * streetGain();
+  const near = nearness(event, spotOf(world));
   const left = near > 0.01 && canHear() ? room(ears, 'crash', world.time) : 0;
   if (!left) return;
   const crash = crashOf(event.hard, closest(world.cars, event, 6));
@@ -159,12 +148,15 @@ function crashSound(event) {
 
 // A voice: a buzz through two narrow bands, as a throat and a mouth make it, open at first and closing.
 function crySound(event, fatal) {
-  const near = nearness(event, spotOf(world)) * streetGain();
+  const near = nearness(event, spotOf(world));
   const who = closest(world.people, event, 3);
   const left = who && near > 0.01 && canHear() ? room(ears, 'cry', world.time) : 0;
   if (!left) return;
-  const cry = cryOf(ears, who, fatal);
-  strike(cry.volume * near * left, cry.long * 1.25, sideOf(event, spotOf(world)), (t, out, end) => {
+  throat(cryOf(ears, who, fatal), near * left, sideOf(event, spotOf(world)));
+}
+
+function throat(cry, loud, side) {
+  const shape = (t, out, end) => {
     const buzz = _audio.createOscillator();
     const wave = _audio.createOscillator();
     const depth = _audio.createGain();
@@ -192,5 +184,6 @@ function crySound(event, fatal) {
       x.start(t);
       x.stop(end);
     }
-  });
+  };
+  strike(cry.volume * loud, cry.long * 1.25, side, shape, 'voices');
 }

@@ -5,10 +5,6 @@
 // east quay 东码头, docks 港区, market 市场, tower 塔楼, arcade 游戏厅, crusher 压车场, station 火车站, hall 教区礼堂, Kestrel 红隼, Pip 皮普, Marlow 马洛, Hobb 霍布, Dray 德雷.
 const WORDS = {
   en: {
-    optStreet: 'Street sounds',
-    street_full: 'Full',
-    street_quiet: 'Quiet',
-    street_off: 'Off',
     title: 'The Long Odds',
     goal: 'Ada Rusk drove an ambulance, until the night she was late. Now the payphones of Vantry ring for her.',
     adult: 'For adults: violence and blood.',
@@ -189,10 +185,6 @@ const WORDS = {
     wasQuick: 'You made the old call in time. It could always have been done.',
   },
   pt: {
-    optStreet: 'Sons da rua',
-    street_full: 'Completos',
-    street_quiet: 'Baixos',
-    street_off: 'Desligados',
     title: 'The Long Odds',
     goal: 'Ada Rusk dirigia uma ambulância, até a noite em que chegou tarde. Agora os orelhões de Vantry tocam para ela.',
     adult: 'Para adultos: violência e sangue.',
@@ -373,10 +365,6 @@ const WORDS = {
     wasQuick: 'Desta vez, você chegou a tempo à chamada antiga. Sempre tinha dado.',
   },
   es: {
-    optStreet: 'Sonidos de la calle',
-    street_full: 'Completos',
-    street_quiet: 'Bajos',
-    street_off: 'Apagados',
     title: 'The Long Odds',
     goal: 'Ada Rusk conducía una ambulancia, hasta la noche en que llegó tarde. Ahora las cabinas de Vantry suenan para ella.',
     adult: 'Para adultos: violencia y sangre.',
@@ -558,10 +546,6 @@ const WORDS = {
     wasQuick: 'Esta vez has llegado a tiempo al viejo aviso. Siempre se pudo.',
   },
   fr: {
-    optStreet: 'Bruits de la rue',
-    street_full: 'Complets',
-    street_quiet: 'Discrets',
-    street_off: 'Coupés',
     title: 'The Long Odds',
     goal: 'Ada Rusk conduisait une ambulance, jusqu’à la nuit où elle est arrivée trop tard. Maintenant, les cabines de Vantry sonnent pour elle.',
     adult: 'Pour adultes : violence et sang.',
@@ -745,10 +729,6 @@ const WORDS = {
     wasQuick: 'Cette fois, vous êtes arrivée à temps. Cela avait toujours été possible.',
   },
   de: {
-    optStreet: 'Straßenlärm',
-    street_full: 'Voll',
-    street_quiet: 'Leise',
-    street_off: 'Aus',
     title: 'The Long Odds',
     goal: 'Ada Rusk fuhr einen Krankenwagen, bis zu der Nacht, in der sie zu spät kam. Jetzt klingeln die Münztelefone von Vantry für sie.',
     adult: 'Für Erwachsene: Gewalt und Blut.',
@@ -931,10 +911,6 @@ const WORDS = {
     wasQuick: 'Diesmal hast du den alten Einsatz rechtzeitig geschafft. Es war immer zu schaffen.',
   },
   zh: {
-    optStreet: '街道声音',
-    street_full: '完整',
-    street_quiet: '轻声',
-    street_off: '关',
     title: '冷门',
     goal: '艾达·拉斯克开过救护车，直到那一夜她去晚了。如今，万特里的公用电话只为她响。',
     adult: '成人内容：含暴力与血腥。',

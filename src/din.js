@@ -18,6 +18,13 @@ export const ENGINES = {
   police: { low: 54, rough: 0.5 },
 };
 
+// How loud each kind of sound starts, from the choice for the street that earlier versions had. Who had the street off keeps
+// phones, doors and jobs, which were never part of it.
+export function startVolumes(street) {
+  const step = { quiet: 3, off: 0 }[street] ?? 5;
+  return { effects: Math.max(1, step), voices: step };
+}
+
 const GEARS = 4;
 const between = (v, a, b) => Math.max(a, Math.min(b, v));
 export const newEars = () => ({ engines: new Map(), throats: new WeakMap(), met: 0, busy: {} });
