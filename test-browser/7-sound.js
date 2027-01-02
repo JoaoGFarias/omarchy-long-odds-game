@@ -192,6 +192,7 @@ async () => {
     w.police = list.map(d => ({ car: { kind: 'police', x: me.x + d, z: me.z, angle: 0, vx: 0, vz: 0, spin: 0, hp: 100, wreck: false } }));
   };
   T.rest(); // nothing but this script calls the ears now
+  await wait(600); // a phone that was ringing has rung out
   const siren = async list => {
     patrols(list);
     return listen(1, () => T.hear(true));
