@@ -54,11 +54,18 @@ async () => {
       await until(() => tale.job?.step !== n);
     }
     await shut();
+    // The ending is seen before it is told, and a key goes on to the page.
+    await until(() => T.state !== 'playing');
+    if (!T.scene || T.scene.end !== tale.end || $('over').classList.contains('show')) errs.push(`${tale.end} is not shown`);
+    if (ends.length) {
+      await until(() => T.since() > 0.65);
+      key(' ', 'Space');
+    } else for (let i = 0; i < 3 && T.state === 'ending'; i++) await until(() => T.state === 'won');
     await until(() => T.state === 'won');
     ends.push(`${$('over-title').textContent}: ${$('over-detail').textContent.slice(-60)}`);
   }
   out.ended = new Set(ends).size === 3 && ends.every(e => e.length > 60);
   key(' ', 'Space');
-  out.again = await until(() => T.state === 'playing' && T.tale.done.length === 0);
+  out.again = await until(() => T.state === 'playing' && T.tale.done.length === 0 && T.scene === null);
   return JSON.stringify({ ok: !errs.length && Object.values(out).every(Boolean), out, ends, errs });
 }

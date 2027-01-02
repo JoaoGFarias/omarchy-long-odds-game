@@ -208,6 +208,7 @@ function ending() {
   lines.push(say(tale.late ? 'wasLate' : 'wasQuick'));
   score = world.money;
   saved.remove('state');
+  beginScene();
   endRound(true, { title: say(`e_${tale.end}`), detail: lines.join('\n') });
   urge(sentences([say(`e_${tale.end}`), ...lines], LANG));
 }
@@ -349,7 +350,7 @@ function tellTale(dt) {
 }
 
 function drawTale(dt) {
-  const list = card || state === 'over' || state === 'won' ? [] : targets(world, tale, spots);
+  const list = card || scene_ || state === 'over' || state === 'won' ? [] : targets(world, tale, spots);
   const at = spotOf(world);
   const { job } = tale;
   const doing = todo();

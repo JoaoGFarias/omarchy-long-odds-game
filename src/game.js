@@ -448,6 +448,7 @@ function resized() {
 }
 
 function reset() {
+  endScene();
   world = newWorld(TOWN);
   if (!FIXED_SEED) world.roll = dice(1 + Math.floor(random() * 1e9));
   openTale();
@@ -628,8 +629,8 @@ function drawCars(dt, k) {
     let model = carViews.get(car);
     if (!model) carViews.set(car, (model = carView(car, Math.floor(car.x * 7 + car.z * 3))));
     const at = moves.at(car, k);
-    model.position.set(at.x, 0, at.z);
-    model.rotation.y = -at.angle;
+    model.position.set(at.x, car.y ?? 0, at.z);
+    model.rotation.set(0, -at.angle, car.tip ?? 0, 'YXZ');
     if (car.coat && model.coat !== car.coat) {
       model.coat = car.coat;
       model.children[0].material = paints[(n + car.coat * 3) % 7];
@@ -676,7 +677,13 @@ function drawFolk(me, k) {
             ...me,
             ...moves.at(me, k),
             look: 9,
-            state: me.down ? 'dead' : isHeld('left') || isHeld('right') || isHeld('up') || isHeld('down') ? 'flee' : 'stand',
+            state: scene_
+              ? me.pose
+              : me.down
+                ? 'dead'
+                : isHeld('left') || isHeld('right') || isHeld('up') || isHeld('down')
+                  ? 'flee'
+                  : 'stand',
             mine: true,
           },
           ...world.people,
@@ -772,7 +779,7 @@ function drawShots() {
 }
 
 function drawSparks(dt) {
-  if (state === 'playing') {
+  if (state === 'playing' || sceneMoves()) {
     for (const spark of sparks) {
       spark.t += dt;
       spark.x += spark.vx * dt;
@@ -798,7 +805,7 @@ function drawSparks(dt) {
 // A ring shows where you are, and an oval which car is yours.
 function markMe(me, at) {
   const mine = me.car && CARS[me.car.kind];
-  meMark.visible = !me.down;
+  meMark.visible = !me.down && !scene_;
   meMark.position.set(at.x, 0.06, at.z);
   meMark.rotation.y = -at.angle;
   meMark.scale.set(mine ? mine.long / 2 + 0.7 : 1, 1, mine ? mine.wide / 2 + 1 : 1);
@@ -869,7 +876,8 @@ function draw(dt, rest = 0) {
   document.body.classList.toggle('playing', state === 'playing');
   const goals = drawTale(dt);
   const ease = (a, b, k) => THREE.MathUtils.damp(a, b, k, dt);
-  followMe(me, ease, at, fast);
+  if (scene_) drawScene(dt);
+  else followMe(me, ease, at, fast);
   drawCars(dt, k);
   drawFolk(me, k);
   drawBlood();
@@ -890,6 +898,7 @@ function tip_(key) {
   else $('tip').textContent = '';
 }
 
+const SPLASH_TINT = mix(PALETTE.blue, '#ffffff', 0.6);
 const TINT_FOE = mix(PALETTE.red, BG, 0.15);
 const TINT_PAL = mix(PALETTE.green, BG, 0.1);
 const TINT_ME = new THREE.Color(PALETTE.accent);

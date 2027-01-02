@@ -17,6 +17,7 @@
 | `src/tale.js` | The story on screen: phones, cards, the arrow, saving, endings |
 | `src/street.js` | Makes the street sounds from `din.js` |
 | `src/game.js` | The city on screen: models, camera, dials, input |
+| `src/last.js` | The three endings as they are seen, before the page tells them |
 | `src/words.js` | All texts of this game |
 | `src/page.html` | The page and its styles |
 

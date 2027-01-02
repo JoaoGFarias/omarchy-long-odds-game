@@ -37,6 +37,10 @@ window.T = {
   get tale() {
     return tale;
   },
+  get scene() {
+    return scene_;
+  },
+  since: () => sinceEnd(),
   get card() {
     return card;
   },
@@ -51,7 +55,10 @@ window.T = {
   name: NAME,
   words: WORDS[LANG],
   end: () => {
-    tale.end = 'settle';
+    T.finish('settle');
+  },
+  finish: end => {
+    tale.end = end;
     ending();
   },
 };
